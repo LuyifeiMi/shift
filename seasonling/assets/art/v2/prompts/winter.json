@@ -1,0 +1,13 @@
+{
+  "model": "qwen-image-2.1",
+  "prompt": "Production art asset for a polished hand-painted 2D side-scrolling ecological fantasy game. Follow the reference image painterly gouache and layered forest style, but increase atmosphere, visual depth, dark shapes, and controlled light. Wide orthographic side view. Ancient towering trunks, distant forest layers in mist, elegant arched roots framing open readable space. The central 60 percent is open atmospheric midground; the player and platforms will be composited separately. Ground line near the bottom 85 percent. Deep shadow framing at the sides, soft volumetric light, organic silhouettes, delicate paper brush texture, sophisticated restrained palette. No interface, no text, no logos, no characters, no foreground platforms. Winter: blue slate woodland at blue hour, enormous bare ancient trunks, frost on roots and branches, gentle snow, cold pale teal mist, a distant faint mint spiritual glow in deep forest. Quiet, solemn, beautiful, never pure black.",
+  "height": 864,
+  "channel": "auto",
+  "reference_images": [
+    "4c0f590f08a54ba1b4668e6cb5fdf595"
+  ],
+  "n": 1,
+  "seed": 610627,
+  "steps": 40,
+  "width": 1536
+}

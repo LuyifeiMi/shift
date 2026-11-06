@@ -1,0 +1,13 @@
+{
+  "model": "qwen-image-2.1",
+  "prompt": "Use case: illustration-story. A single production game character sprite of the Seasonling shown in the reference. Preserve identity exactly: deep charcoal round seed-shell hood, inset dark face with only TWO luminous warm ivory oval eyes, tiny sage green sprout leaf on top, soft rust-orange clothlike plant body with separate short legs, thin dark rootlike hands and feet. Charming small woodland creature, hand-painted gouache storybook style with delicate material shading and clean readable silhouette. Full body, standing relaxed with arms slightly away from body, three-quarter view looking a little to the right. Centered in canvas, head and feet fully visible, character occupies 75 percent of image height. Isolated on perfectly flat PURE MAGENTA #FF00FF background. No shadow on the background, no floor, no props, no border, no text, no other characters. Background must be completely uniform magenta for game-engine colour key compositing.",
+  "height": 1024,
+  "channel": "auto",
+  "reference_images": [
+    "a1134020ee904d69a7787e944c5fea8d"
+  ],
+  "n": 1,
+  "seed": 610627,
+  "steps": 40,
+  "width": 1024
+}

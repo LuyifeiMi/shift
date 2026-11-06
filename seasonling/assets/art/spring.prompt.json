@@ -1,0 +1,10 @@
+{
+  "seed": 311207,
+  "channel": "ch1",
+  "n": 1,
+  "height": 864,
+  "prompt": "Use case: stylized-concept. Asset type: distant parallax background painting for a 2D side-scrolling game called Seasonling. A quiet ancient magical woodland, colossal elegant tree trunks and arching roots framing a broad open clearing, distant layered forest silhouettes fading into pale mist, sparse floating light particles. Wide horizontal landscape composition, orthographic side view, no perspective path receding into distance, horizon low at 75 percent of image, open readable centre. Painterly storybook gouache, restrained flat shape design, handmade paper texture, sophisticated muted colours, contemplative ecological fairy tale. This is non-collidable background scenery; NO solid foreground platforms and NO UI. No characters, no text, no lettering, no watermark, no panels or borders. Early spring. Misty pale sage green and warm ivory. Tiny fresh leaves, delicate wildflowers and sprouting ferns. Gentle hopeful morning light.",
+  "width": 1536,
+  "model": "qwen-image-2.1",
+  "steps": 40
+}

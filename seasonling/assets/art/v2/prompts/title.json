@@ -1,0 +1,14 @@
+{
+  "model": "qwen-image-2.1",
+  "prompt": "Use case: stylized-concept. Premium illustrated title screen background for an indie 2D ecological fantasy game. A colossal ancient mother tree rises on the RIGHT half of a quiet mossy forest clearing; the tree has a soft turquoise luminous heart-shaped seed hollow in its trunk, roots arching over a small reflective pool. A tiny Seasonling from the second reference stands at the lower right foreground looking toward the tree: charcoal hood, two glowing ivory eyes, rust orange plant body, small sprout on its head. Tiny scale within a vast forest. The LEFT 45 percent is mostly dark teal mist and subtle distant trunks, intentionally uncluttered negative space for a menu. Storybook gouache painting matching first reference, exquisite organic detail, layered fog, warm ivory godrays against deep blue green shadows, mint spirit particles, emotionally quiet and inviting. Wide cinematic side view composition. NO TEXT, NO LOGO, NO UI, no borders.",
+  "height": 864,
+  "channel": "auto",
+  "reference_images": [
+    "4c0f590f08a54ba1b4668e6cb5fdf595",
+    "a1134020ee904d69a7787e944c5fea8d"
+  ],
+  "n": 1,
+  "seed": 610627,
+  "steps": 40,
+  "width": 1536
+}

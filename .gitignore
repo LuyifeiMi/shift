@@ -1,0 +1,16 @@
+**/.godot/
+**/.local-data/
+/.work/
+/dist/
+/dist-*/
+*.zip
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
+
+# Local Godot editor data, not project source.
+/seasonling/export_templates/
+/seasonling/feature_profiles/
+/seasonling/script_templates/
+/seasonling/text_editor_themes/

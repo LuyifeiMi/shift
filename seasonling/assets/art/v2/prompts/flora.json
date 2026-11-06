@@ -1,0 +1,13 @@
+{
+  "model": "qwen-image-2.1",
+  "prompt": "A precisely arranged 3-column by 2-row game prop sprite sheet, six separate isolated hand-painted gouache woodland decoration assets. Each prop entirely contained in its own equal rectangular cell, generous magenta padding between assets, no dividers. Top row left: a cluster of elegant green forest ferns. Top middle: short mossy grasses with tiny ivory flowers. Top right: small moss-covered round woodland rocks. Bottom row left: a cluster of dark leafy brambles and roots. Bottom middle: a weathered fallen log with soft moss. Bottom right: three small amber mushrooms and copper leaves. Orthographic SIDE VIEW, every prop is grounded at the bottom of its cell. Painterly whimsical storybook material detail and dark rich muted colours, matching reference forest art. Perfectly flat uniform PURE MAGENTA #FF00FF background behind all six props. No ground, no sky, no shadows on background, no text, no border, no characters.",
+  "height": 1024,
+  "channel": "auto",
+  "reference_images": [
+    "4c0f590f08a54ba1b4668e6cb5fdf595"
+  ],
+  "n": 1,
+  "seed": 610627,
+  "steps": 40,
+  "width": 1536
+}

@@ -1,0 +1,13 @@
+{
+  "model": "qwen-image-2.1",
+  "prompt": "Seamless tileable hand-painted gouache stone surface texture for a 2D fantasy woodland game, close-up orthographic view of dark blue-grey ancient slate rock with subtle broken organic facets, fine cracks, a few soft moss stains, restrained warm grey highlights. Fill entire canvas with rock texture. Uniform fine scale, softly varied and readable, not noisy, not photographic. No sky, no ground plane, no text, no objects, no borders.",
+  "height": 768,
+  "channel": "auto",
+  "reference_images": [
+    "4c0f590f08a54ba1b4668e6cb5fdf595"
+  ],
+  "n": 1,
+  "seed": 610627,
+  "steps": 40,
+  "width": 768
+}
