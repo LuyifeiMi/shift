@@ -1,5 +1,5 @@
 extends Node
-## Runs the actual scene, real physics and model transitions. Never touches player saves.
+## Runs the actual scene with real physics on the painted levels. Never touches player saves.
 
 var checks = 0
 var failures: Array[String] = []
@@ -14,246 +14,356 @@ func frames(count: int) -> void:
 	for i in count:
 		await get_tree().physics_frame
 
-func tap_key(key: Key) -> void:
-	var event = InputEventKey.new()
-	event.physical_keycode = key
-	event.pressed = true
-	Input.parse_input_event(event)
-	await frames(2)
-	event = InputEventKey.new()
-	event.physical_keycode = key
-	event.pressed = false
-	Input.parse_input_event(event)
-	await frames(3)
-
-func tap_joy(button: JoyButton) -> void:
-	var event = InputEventJoypadButton.new()
-	event.button_index = button
-	event.pressed = true
-	Input.parse_input_event(event)
-	await frames(2)
-	event = InputEventJoypadButton.new()
-	event.button_index = button
-	event.pressed = false
-	Input.parse_input_event(event)
-	await frames(3)
-
-func walk_to(game: Node, target: float, budget: int = 500) -> bool:
-	var jump_frames = 0
-	Input.action_press("move_right")
-	for i in budget:
-		await get_tree().physics_frame
-		if game.player.position.x >= target - 8:
-			Input.action_release("move_right")
-			Input.action_release("jump")
-			await frames(32)
-			return true
-		if jump_frames > 0:
-			jump_frames -= 1
-			if jump_frames == 0:
-				Input.action_release("jump")
-		if game.player.is_on_floor() and jump_frames == 0:
-			var feet: float = game.player.position.y + 26
-			var ahead: float = game.player.position.x + 58
-			var floor_ahead = false
-			var obstacle = false
-			for data in game.forest.solids:
-				var rect: Rect2 = data.rect
-				if rect.has_point(Vector2(ahead, feet + 30)):
-					floor_ahead = true
-				if rect.position.x < ahead and rect.end.x > game.player.position.x + 14 and rect.position.y < feet - 15 and rect.end.y > game.player.position.y - 20:
-					obstacle = true
-			if obstacle or not floor_ahead:
-				Input.action_press("jump")
-				jump_frames = 13
-	Input.action_release("move_right")
-	Input.action_release("jump")
-	print("PATH_BLOCKED target=", target, " player=", game.player.position, " season=", WorldState.season)
-	return false
+func settle(game: Node) -> void:
+	game.player.enabled = true
+	await frames(45)
 
 func run(game: Node) -> void:
 	game.start_game(true)
-	game.state = "test"
-	game.player.enabled = false
-	check(WorldState.DEATH_RISK == [0.2, 0.3, 0.5, 1.0], "Revised design probabilities")
+	game.state = "play"
+	check(WorldState.DEATH_RISK == [0.2, 0.3, 0.5, 1.0, 0.0], "Shift risks per map")
+	check(WorldState.season == 0 and not WorldState.has_core and WorldState.core_scene == 0, "Fresh journey starts in spring without the core")
 	check(game.perform_shift(0.99) == "no_core", "Cannot shift without core")
-	game.player.position = Vector2(602, 520)
-	game.interact()
-	check(WorldState.seed_planted, "Spring seed puzzle")
-	game.pickup_core()
-	check(WorldState.has_core and WorldState.spirit == 100, "Initial pickup")
-	game.player.position = Vector2(1000, 515)
-	var before: Vector2 = game.player.position
-	check(game.perform_shift(0.99) == "shift", "Spring to summer success")
-	check(WorldState.season == 1 and WorldState.spirit == 75, "Shift cost")
-	check(is_equal_approx(game.player.position.x, before.x), "Same map coordinate retained")
-	game.player.position = Vector2(1645, 515)
-	game.interact()
-	check(WorldState.vine_turned, "Summer vine puzzle")
-	check(game.forest.can_climb(Vector2(1645, 400)), "Summer climbing zone")
-	check(game.perform_shift(0.99) == "shift", "Summer to autumn success")
-	game.player.position = Vector2(2360, 515)
-	game.interact()
-	check(WorldState.stream_diverted, "Autumn water puzzle")
-	check(game.perform_shift(0.99) == "shift", "Autumn to winter success")
-	game.player.position = Vector2(3290, 515)
-	game.interact()
-	check(WorldState.winter_open, "Winter weight puzzle")
-	check(WorldState.spirit == 25, "Enough energy remains at altar")
-	game.player.position = Vector2(3750, 490)
-	WorldState.spirit = 1
-	check(game.perform_shift(0.0) == "win", "One spirit wins and ignores winter death probability")
-	check(WorldState.won and WorldState.spirit == 0, "Final energy transferred")
-	WorldState.won = false
-	WorldState.spirit = 0
-	check(game.perform_shift(0.99) == "empty", "Empty core cannot win")
-	game.player.position = Vector2(2400, 515)
-	WorldState.spirit = 10
-	check(game.perform_shift(0.99) == "empty", "Insufficient spirit cannot ordinary shift")
-	var generation = WorldState.generation
-	game.die("Test burial")
-	check(WorldState.generation == generation + 1 and WorldState.season == 0, "Death creates spring generation")
-	check(not WorldState.has_core and WorldState.spirit == 100, "Death drops and refills core")
-	check(WorldState.core_position.x != 835, "Core remains by death site")
-	check(WorldState.seed_planted and WorldState.vine_turned and WorldState.stream_diverted and WorldState.winter_open, "All ecological changes persist")
-	check(WorldState.root_bridges.size() == 1, "Burial grows physical root bridge")
-	check(WorldState.generation > WorldState.seed_generation, "Planted seed grows next generation")
-	game.pickup_core()
-	check(game.perform_shift(0.19) == "death", "Spring below 20 percent dies")
-	check(WorldState.season == 0 and not WorldState.has_core, "Random death restarts correctly")
-	game.pickup_core()
-	check(game.perform_shift(0.20) == "shift", "Spring 20 percent boundary survives")
-	check(game.perform_shift(0.29) == "death", "Summer below 30 percent dies")
-	game.pickup_core()
-	WorldState.season = 2
-	check(game.perform_shift(0.49) == "death", "Autumn below 50 percent dies")
-	game.pickup_core()
-	WorldState.season = 3
-	check(game.perform_shift(0.9999) == "death", "Ordinary winter always dies")
-	# Phase collision test: newly appearing blocks lift the character to their surface.
-	WorldState.season = 0
-	game.forest.build()
-	var safe: Vector2 = game.forest.clear_position(Vector2(1840, 510))
-	check(safe.y < 340, "Season change cannot trap player inside new cliff")
-	# Real movement test, including the early obstacle and low tunnel.
-	game.start_game(true)
-	game.state = "play"
+
+	# Every map loads its art and collision, and the spawn point is solid ground.
+	for i in WorldState.SCENE_KEYS.size():
+		game.enter_scene(i)
+		check(game.forest.get_child_count() >= 2, "%s: art and collision loaded" % WorldState.SCENE_KEYS[i])
+		await settle(game)
+		var p: Vector2 = game.player.position
+		check(game.player.is_on_floor() and p.y < 700, "%s: player stands at spawn (at %s)" % [WorldState.SCENE_KEYS[i], p])
+		# Walking right from the spawn moves the player; the floor is real collision.
+		Input.action_press("move_right")
+		await frames(40)
+		Input.action_release("move_right")
+		check(game.player.position.x > p.x + 20 and game.player.position.y < 700, "%s: can walk from spawn" % WorldState.SCENE_KEYS[i])
+
+	for i in 4:
+		check(WorldState.level(i).get("walk_through", false), "%s can be walked through" % WorldState.SCENE_KEYS[i])
+
+	# Real physics: the opening carved in the autumn wall lets the player through.
+	game.enter_scene(2)
 	game.player.enabled = true
-	await frames(8)
+	game.player.position = Vector2(1505, 318)
+	await frames(20)
 	Input.action_press("move_right")
-	await frames(23)
-	Input.action_press("jump")
-	await frames(19)
-	Input.action_release("jump")
-	await frames(100)
+	for k in 8:
+		Input.action_press("jump")
+		await frames(14)
+		Input.action_release("jump")
+		await frames(16)
 	Input.action_release("move_right")
-	await frames(8)
-	check(game.player.position.x > 480, "Player can cross first obstacle and enter low tunnel: x=%f" % game.player.position.x)
-	check(game.player.position.y < 560, "Physics player stays on map")
-	# Long-press semantics are exercised via real Input and the scene process loop.
-	game.player.position = Vector2(600, 515)
-	game.interact()
-	game.pickup_core()
-	game.state = "play"
-	Input.action_press("shift_season")
-	await frames(85)
-	Input.action_release("shift_season")
+	check(game.player.position.x > 1620 and game.player.position.y < 700, "Autumn wall opening is passable (at %s)" % game.player.position)
+
+	# The first core lies on reachable spring ground and is picked up by touch.
+	game.enter_scene(0)
+	game.player.enabled = true
+	game.player.position = WorldState.core_position
 	await frames(4)
-	check(WorldState.generation == 2, "Hold shift triggers exactly one burial")
-	check(WorldState.season == 0 and not WorldState.has_core, "Hold release never also performs short shift")
-	game.show_inventory()
-	check(game.state == "inventory" and not game.player.enabled, "Inventory freezes player")
-	game.resume()
-	check(game.state == "play", "Inventory can resume")
-	game.show_inventory()
-	await tap_key(KEY_TAB)
-	check(game.state == "play", "Tab closes inventory without reopening it")
-	game.show_pause()
-	await tap_key(KEY_ESCAPE)
-	check(game.state == "play", "Escape closes pause without reopening it")
-	await tap_joy(JOY_BUTTON_START)
-	check(game.state == "pause" and game.using_controller, "Controller Start pauses")
-	await tap_joy(JOY_BUTTON_START)
-	check(game.state == "play", "Controller Start resumes")
-	await tap_joy(JOY_BUTTON_Y)
-	check(game.state == "inventory", "Controller Y opens relic page")
-	await tap_joy(JOY_BUTTON_Y)
-	check(game.state == "play", "Controller Y closes relic page")
-	game.show_settings()
-	check(game.state == "settings" and not game.player.enabled, "Settings freeze game")
-	await tap_key(KEY_F11)
-	check(game.fullscreen and game.presentation.fullscreen_check.button_pressed, "F11 keeps fullscreen setting synchronized")
-	await tap_key(KEY_F11)
-	game.master_volume = 0.25
-	game.reduced_motion = true
-	game.hints_enabled = false
-	game.apply_preferences(false, false)
-	game._update_hud()
-	check(game.game_audio.master == 0.25 and game.effects.reduced_motion and game.forest.reduced_motion, "Audio and motion preferences applied")
-	check(not game.objective_label.visible and not game.context_label.visible, "Hints can be hidden")
-	game.master_volume = 0.8
-	game.reduced_motion = false
-	game.hints_enabled = true
-	game.apply_preferences(false, false)
-	await tap_key(KEY_ESCAPE)
-	check(game.state == "pause", "Settings return to paused game")
-	game.resume()
-	# Traverse the complete route with real movement, collision and jump input.
-	game.start_game(true)
-	await frames(8)
-	check(await walk_to(game, 602), "Playable route: seed tunnel")
-	game.interact()
-	check(await walk_to(game, 835), "Playable route: initial core")
-	await frames(8)
-	check(WorldState.has_core, "Touch pickup on actual route")
-	check(await walk_to(game, 995), "Playable route: first gap approach")
-	game.perform_shift(0.99)
+	check(WorldState.has_core and WorldState.spirit == 100, "Spring core picked up")
+
+	# A survived shift costs spirit and moves to the next map's start.
+	check(game.perform_shift(0.99) == "shift", "Shift succeeds on a high roll")
+	check(WorldState.season == 1 and WorldState.spirit == 75, "Shift moves to summer and costs 25")
+	check(game.player.position.distance_to(WorldState.spawn(1)) < 1, "Shift starts at the summer entrance")
+
+	# Walking off the right edge of a passable map enters the next one.
+	var points = WorldState.reachable(1)
+	var last = points[points.size() - 1]
+	game.player.position = Vector2(last[0], last[1])
+	game.player.velocity = Vector2.ZERO
+	Input.action_press("move_right")
+	await frames(70)
+	Input.action_release("move_right")
+	await frames(40)
+	check(WorldState.season == 2, "Walking out of summer reaches autumn")
+
+	# A failed shift buries this life; the core waits where it fell.
+	game.player.position = WorldState.spawn(2) + Vector2(40, 0)
+	check(game.perform_shift(0.0) == "death", "Shift fails on a low roll")
+	check(WorldState.generation == 2 and WorldState.season == 0 and not WorldState.has_core, "New generation starts in spring")
+	check(WorldState.core_scene == 2, "Core stays in autumn")
+	check(WorldState.spirit == 100, "Dropped core is refilled")
+
+	# A core dropped in winter stays in winter, on ground the next generation can reach.
+	WorldState.has_core = true
+	game.enter_scene(3)
+	game.player.position = WorldState.spawn(3) + Vector2(30, 0)
+	game.die("Winter test")
+	check(WorldState.core_scene == 3, "Core dropped in winter stays in winter")
+	var on_ground = false
+	for q in WorldState.reachable(3):
+		if WorldState.core_position == Vector2(q[0], q[1]):
+			on_ground = true
+	check(on_ground, "Dropped core rests on reachable ground")
+
+	# Winter shifts always end the life.
+	WorldState.has_core = true
+	WorldState.spirit = 100
+	game.enter_scene(3)
+	check(game.perform_shift(0.99) == "death", "Winter shift always buries")
+
+	# Long press buries by choice, but only after a deliberate 2.5 s hold.
+	WorldState.has_core = true
+	game.enter_scene(1)
+	var before = WorldState.generation
+	var shifts_before = WorldState.shifts
+	game.player.enabled = true
+	Input.action_press("shift_season")
+	await frames(90)
+	Input.action_release("shift_season")
+	await frames(40)
+	check(WorldState.generation == before and WorldState.season == 1, "A 1.5 s hold does not end the life")
+	check(WorldState.shifts == shifts_before, "Letting go after the rest bar shows cancels; it does not shift")
+	Input.action_press("shift_season")
+	await frames(160)
+	Input.action_release("shift_season")
 	await frames(3)
-	check(await walk_to(game, 1635), "Playable route: summer tree platforms")
-	game.interact()
-	await frames(3)
-	Input.action_press("climb_up")
-	await frames(85)
-	Input.action_release("climb_up")
-	check(game.player.position.y < 320, "Real W input climbs the summer vine")
-	check(await walk_to(game, 2210), "Playable route: vine highlands")
-	game.perform_shift(0.99)
-	await frames(3)
-	check(await walk_to(game, 2360), "Playable route: autumn boulder")
-	game.interact()
-	await frames(3)
-	check(await walk_to(game, 3290), "Playable route: water stones and winter gate")
-	game.perform_shift(0.99)
-	await frames(3)
-	game.interact()
-	check(await walk_to(game, 3750), "Playable route: mother tree altar")
-	check(game.perform_shift(0) == "win", "Full physics playthrough wins")
-	# After a remote death, spring must still be able to retrieve the only core.
-	WorldState.won = false
-	game.die("Recovery route test")
+	check(WorldState.generation == before + 1 and WorldState.core_scene == 1, "Holding 2.5 s buries and leaves the core")
+	WorldState.has_core = true
+	WorldState.spirit = 100
+	game.enter_scene(0)
+	game.player.enabled = true
+	Input.action_press("shift_season")
 	await frames(5)
-	check(await walk_to(game, 1635, 700), "Recovery route: grown seed and first gap in spring")
-	check(await walk_to(game, 2210), "Recovery route: spring root stairs reach highlands without core")
-	check(await walk_to(game, 3740, 800), "Recovery route: dropped core is reachable across the map")
-	await frames(5)
-	check(WorldState.has_core and WorldState.spirit == 100, "Remote core reclaimed at full durability")
+	Input.action_release("shift_season")
+	await frames(60)
+	check(WorldState.shifts == shifts_before + 1, "A quick tap still shifts")
+	await frames(30)
+
+	# Final map: shifting anywhere but the seed site does nothing; at the site it wins.
+	WorldState.has_core = true
+	WorldState.spirit = 25
+	game.enter_scene(4)
+	check(game.perform_shift(0.0) == "far", "Final shift needs the seed site")
+	game.player.position = WorldState.seed_site()
+	check(game.perform_shift(0.0) == "win" and WorldState.won, "Final shift at the seed site wins")
+
+	await _seal_checks(game)
+	await _crouch_checks(game)
+	await _safety_checks(game)
+
 	# Read/write round trip uses a separate test file, never the user's real save.
 	var clone = load("res://scripts/world_state.gd").new()
 	clone.save_file = "user://smoke_test_only.json"
 	clone.reset()
-	clone.seed_planted = true
 	clone.generation = 7
-	clone.root_bridges.assign([0, 2])
+	clone.season = 2
+	clone.core_scene = 1
 	clone.has_core = true
 	clone.spirit = 25
-	clone.save_game(Vector2(1500, 515))
+	clone.save_game(Vector2(1500, 300))
 	clone.reset()
 	clone.load_game()
-	check(clone.generation == 7 and clone.seed_planted and clone.root_bridges == [0, 2], "Save reload retains ecology")
-	check(clone.has_core and clone.spirit == 25 and clone.resume_position == Vector2(1500, 515), "Save reload retains item and position")
+	check(clone.generation == 7 and clone.season == 2 and clone.core_scene == 1, "Save reload retains journey")
+	check(clone.has_core and clone.spirit == 25 and clone.resume_position == Vector2(1500, 300), "Save reload retains item and position")
+	clone.reset()
+	clone.open_seal(0, "rest")
+	clone.add_deed("test deed")
+	clone.bury(Vector2(100, 300), "test")
+	clone.save_game(Vector2(10, 10))
+	clone.reset()
+	clone.load_game()
+	check(clone.is_seal_open(0) and not clone.is_seal_open(1) and clone.seals_open["0"].how == "rest", "Save reload retains opened seals")
+	check(clone.lineage.size() == 1 and clone.lineage[0].deeds == ["test deed"], "Save reload retains the lineage")
+	# A version 2 save (before seals) still loads, with every seal closed.
+	var old = FileAccess.open(clone.save_file, FileAccess.WRITE)
+	old.store_string(JSON.stringify({"version": 2, "season": 1, "generation": 3, "spirit": 50, "has_core": true, "core_scene": 1, "core_position": [500, 300], "resume_position": [600, 300], "echoes": [], "history": [], "deaths": 2, "shifts": 1, "won": false}))
+	old.close()
+	clone.reset()
+	clone.load_game()
+	check(clone.generation == 3 and clone.season == 1 and clone.seals_opened_count() == 0 and clone.load_notice.is_empty(), "Version 2 saves migrate with closed seals")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(clone.save_file))
 	clone.free()
 	print("SMOKE_TEST: %d checks, %d failures" % [checks, failures.size()])
 	for failure in failures:
 		print("  FAIL: " + failure)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+## A reachable standing point in front of the seal of map `index`.
+func _seal_spot(game: Node, index: int) -> Vector2:
+	game.enter_scene(index)
+	var best = Vector2.ZERO
+	for p in WorldState.reachable(index):
+		var v = Vector2(p[0], p[1])
+		if game.forest.at_seal(v) and (best == Vector2.ZERO or v.x > best.x):
+			best = v
+	return best
+
+func _seal_checks(game: Node) -> void:
+	WorldState.reset()
+	for i in 4:
+		var data = WorldState.seal(i)
+		check(not data.is_empty() and not data.spans.is_empty(), "%s has a seal" % WorldState.SCENE_KEYS[i])
+		var spot = _seal_spot(game, i)
+		check(spot != Vector2.ZERO, "%s seal can be reached on foot" % WorldState.SCENE_KEYS[i])
+		check(game.forest.seal_closed(), "%s seal starts closed" % WorldState.SCENE_KEYS[i])
+		# Real physics: walking into a closed seal stops at it.
+		game.player.enabled = true
+		game.player.position = spot
+		game.player.velocity = Vector2.ZERO
+		Input.action_press("move_right")
+		for k in 4:
+			Input.action_press("jump")
+			await frames(12)
+			Input.action_release("jump")
+			await frames(18)
+		Input.action_release("move_right")
+		check(game.player.position.x < float(data.x), "%s seal blocks the way (at %s)" % [WorldState.SCENE_KEYS[i], game.player.position])
+	check(WorldState.seal(4).is_empty(), "The final map has no seal")
+
+	# A survived shift in front of the spring seal tears it open for good.
+	WorldState.reset()
+	WorldState.has_core = true
+	game.player.position = _seal_spot(game, 0)
+	check(game.perform_shift(0.99) == "shift" and WorldState.season == 1, "Shift at the spring seal reaches summer")
+	check(WorldState.is_seal_open(0) and WorldState.seals_open["0"].how == "shift", "Shift at the seal opens it")
+	check("撕开了春之谷的根障" in WorldState.deeds, "Tearing a seal is remembered")
+
+	# Shifting away from the seal crosses the season but leaves the seal closed.
+	WorldState.has_core = true
+	WorldState.spirit = 100
+	game.enter_scene(1)
+	game.player.position = WorldState.spawn(1)
+	check(game.perform_shift(0.99) == "shift" and not WorldState.is_seal_open(1), "Shift away from the seal leaves it closed")
+
+	# A failed shift at a seal ends the life; the seal stays and the core waits in front of it.
+	WorldState.has_core = true
+	WorldState.spirit = 100
+	game.player.position = _seal_spot(game, 1)
+	var gen = WorldState.generation
+	check(game.perform_shift(0.0) == "death" and WorldState.generation == gen + 1, "Failed shift at the seal buries")
+	check(not WorldState.is_seal_open(1), "Failed shift does not open the seal")
+	check(WorldState.core_scene == 1 and WorldState.core_position.x < float(WorldState.seal(1).x), "Core waits in front of the closed seal")
+
+	# Resting in front of a seal (long press) opens it, even without the core.
+	WorldState.has_core = false
+	game.player.position = _seal_spot(game, 2)
+	game.player.velocity = Vector2.ZERO
+	game.player.enabled = true
+	await frames(2)
+	Input.action_press("shift_season")
+	await frames(160)
+	Input.action_release("shift_season")
+	await frames(3)
+	check(WorldState.is_seal_open(2) and WorldState.seals_open["2"].how == "rest", "Resting at the autumn seal opens it")
+	check(WorldState.lineage.size() >= 2 and not WorldState.lineage[-1].deeds.is_empty(), "The lineage remembers the rest")
+	# Real physics: the next generation walks through where the seal stood.
+	var spot = _seal_spot(game, 2)
+	game.enter_scene(2)
+	check(not game.forest.seal_closed(), "Opened seal has no wall")
+	var autumn = WorldState.seal(2)
+	var start = Vector2.ZERO
+	for p in WorldState.reachable(2):
+		if p[0] < float(autumn.x) and p[0] > float(autumn.x) - 190 and p[1] > 200 and (start == Vector2.ZERO or p[0] > start.x):
+			start = Vector2(p[0], p[1])
+	game.player.position = start
+	game.player.velocity = Vector2.ZERO
+	game.player.enabled = true
+	Input.action_press("move_right")
+	for k in 6:
+		Input.action_press("jump")
+		await frames(12)
+		Input.action_release("jump")
+		await frames(18)
+	Input.action_release("move_right")
+	check(game.player.position.x > float(autumn.x) + 20, "The opened autumn seal can be walked through (at %s)" % game.player.position)
+
+	# Winter: a shift always buries and never melts the ice; resting does.
+	WorldState.has_core = true
+	WorldState.spirit = 100
+	game.player.position = _seal_spot(game, 3)
+	check(game.perform_shift(0.99) == "death" and not WorldState.is_seal_open(3), "Winter shift never opens the ice")
+	game.player.position = _seal_spot(game, 3)
+	game.die("rest", game.forest.at_seal(game.player.position))
+	check(WorldState.is_seal_open(3), "Resting at the winter seal opens it")
+
+	# The dropped core never lands beyond a closed seal, from anywhere near it.
+	WorldState.has_core = true
+	WorldState.season = 1
+	var summer = WorldState.seal(1)
+	var drop = WorldState._drop_point(1, Vector2(float(summer.x) + 6, 300))
+	check(drop.x < float(summer.x), "Drop point stays in front of a closed seal")
+	WorldState.season = 0
+	WorldState.has_core = false
+	WorldState.reset()
+
+## Spring's low tunnels: too low to walk through standing, passable crouched.
+func _tunnel_run(game: Node, from: Vector2, direction: String, crouch: bool, jump: bool, season: int = 0) -> Vector2:
+	for i in 4:
+		WorldState.seals_open[str(i)] = {"generation": 1, "how": "rest", "seen": true}
+	game.enter_scene(season)
+	game.player.enabled = true
+	game.player.position = from
+	game.player.velocity = Vector2.ZERO
+	await frames(20)
+	Input.action_press(direction)
+	if crouch:
+		Input.action_press("climb_down")
+	for k in 6:
+		if jump:
+			Input.action_press("jump")
+		await frames(10)
+		Input.action_release("jump")
+		await frames(20)
+	Input.action_release(direction)
+	Input.action_release("climb_down")
+	await frames(30)
+	return game.player.position
+
+## Softlock safety: explorer routes exist, cores never drop into pits, wedged bodies can jump
+## out, and the firefly guide appears for a player who stops making progress.
+func _safety_checks(game: Node) -> void:
+	WorldState.reset()
+	for i in 5:
+		for open in ([false, true] if i < 4 else [true]):
+			check(not WorldState.route(i, open).is_empty(), "%s (%s): explorer route data present" % [WorldState.SCENE_KEYS[i], "open" if open else "closed"])
+	# A core lost at the bottom of the old autumn pit comes to rest on a route spot.
+	WorldState.season = 2
+	var drop = WorldState._drop_point(2, Vector2(1400, 600))
+	check(not WorldState.nearest_route_point(2, drop, 4).is_empty(), "A core dropped in a pit lands where the route continues (at %s)" % drop)
+	# Wedged in a crack: no floor, no movement, yet a jump gets out.
+	game.enter_scene(2)
+	game.player.enabled = true
+	game.player.position = Vector2(2118, 412)
+	game.player.velocity = Vector2.ZERO
+	await frames(40)
+	var wedged_at = game.player.position
+	Input.action_press("jump")
+	await frames(14)
+	Input.action_release("jump")
+	await frames(4)
+	check(game.player.is_on_floor() or game.player.position.y < wedged_at.y - 20 or game.player.wedged_time == 0.0, "A wedged body can jump out of a crack (from %s to %s)" % [wedged_at, game.player.position])
+	# Standing still away from the goal for a while brings the firefly.
+	game.enter_scene(1)
+	game.player.enabled = true
+	await frames(30)
+	game.guide_stuck = game.GUIDE_AFTER + 1
+	game.guide_check = 0
+	await frames(20)
+	check(game.forest.guide_on and game.forest.guide_path.size() > 1, "The firefly guide appears when stuck")
+	var first = game.forest.guide_path[1] if game.forest.guide_path.size() > 1 else Vector2.ZERO
+	check(WorldState.nearest_route_point(1, first, 4).size() > 0 and int(WorldState.nearest_route_point(1, first, 4)[2]) < int(WorldState.nearest_route_point(1, game.player.position)[2]), "The firefly leads closer to the seal")
+	game.enter_scene(0)
+	check(not game.forest.guide_on, "The guide resets on a new map")
+	WorldState.reset()
+
+func _crouch_checks(game: Node) -> void:
+	WorldState.reset()
+	var p: Vector2
+	p = await _tunnel_run(game, Vector2(705, 250), "move_right", true, false)
+	check(p.x > 880, "Crouching passes the upper spring tunnel (at %s)" % p)
+	p = await _tunnel_run(game, Vector2(705, 250), "move_right", false, false)
+	check(p.x > 880, "Walking into the upper spring tunnel crouches automatically (at %s)" % p)
+	p = await _tunnel_run(game, Vector2(900, 250), "move_left", false, false)
+	check(p.x < 700, "The upper spring tunnel works both ways (at %s)" % p)
+	check(game.player.crouching == false or not game.player.can_stand(), "Player stands up again once there is room")
+	p = await _tunnel_run(game, Vector2(530, 615), "move_left", true, false)
+	check(p.x < 370, "Crouching passes the lower spring tunnel (at %s)" % p)
+	p = await _tunnel_run(game, Vector2(320, 665), "move_right", false, true)
+	check(p.x > 470, "The lower spring tunnel works both ways (at %s)" % p)
+	p = await _tunnel_run(game, Vector2(1922, 161), "move_right", false, true, 2)
+	check(p.x > 2030, "Crouching passes the narrow autumn tube (at %s)" % p)
+	p = await _tunnel_run(game, Vector2(700, 400), "move_right", false, false, 4)
+	check(p.x > 840, "The final map's low passage can be walked into (at %s)" % p)
+	WorldState.reset()

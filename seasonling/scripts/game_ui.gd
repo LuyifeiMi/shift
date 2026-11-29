@@ -8,14 +8,13 @@ const PANEL = Color("10252a")
 var g: Node
 var settings_return = "menu"
 var controls_hint: Label
-var serif: SystemFont
+var serif: Font
 var objective_heading: Label
 var fullscreen_check: CheckBox
 
 func _init(game: Node) -> void:
 	g = game
-	serif = SystemFont.new()
-	serif.font_names = PackedStringArray(["Noto Serif CJK SC", "Source Han Serif SC", "SimSun", "serif"])
+	serif = WorldState.ui_font(true)
 
 func art(parent: Node, mode: String) -> Control:
 	var canvas = ScreenArt.new()
@@ -64,8 +63,8 @@ func build_hud() -> void:
 	art(g.hud, "hud")
 	g.season_label = title(g.hud, "春之谷", Vector2(43, 34), 25)
 	g.generation_label = g._label(g.hud, "第一代 · 萌发", Vector2(45, 72), 12, GOLD)
-	for i in 4:
-		g.season_chips.append(g._label(g.hud, ["春", "夏", "秋", "冬"][i], Vector2(536 + i * 62, 39), 14, DIM))
+	for i in WorldState.SHORT_NAMES.size():
+		g.season_chips.append(g._label(g.hud, WorldState.SHORT_NAMES[i], Vector2(507 + i * 62, 39), 14, DIM))
 	var gauge = g.GaugeScript.new()
 	gauge.position = Vector2(1160, 24)
 	gauge.size = Vector2(74, 74)
@@ -98,7 +97,7 @@ func build_hud() -> void:
 	g.progress_fill.size = Vector2(0, 2)
 	g.progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.progress_line.add_child(g.progress_fill)
-	controls_hint = g._label(g.hud, "A / D  移动    空格  跳跃    E  交互", Vector2(41, 686), 11, DIM)
+	controls_hint = g._label(g.hud, "A / D  移动    空格  跳跃    S  蹲下    Shift  跃迁", Vector2(41, 686), 11, DIM)
 	menu_button(g.hud, "Tab  季核", Rect2(1143, 665, 120, 35), g.show_inventory)
 	g.toast_panel = g._panel(g.hud, Rect2(408, 100, 466, 82), Color(0.04, 0.10, 0.115, 0.94), 2)
 	g.toast_label = title(g.toast_panel, "", Vector2(21, 10), 19)
@@ -106,6 +105,36 @@ func build_hud() -> void:
 	g.toast_detail.size = Vector2(423, 35)
 	g.toast_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	g.toast_panel.hide()
+	# Season title card shown on entering a map.
+	g.season_card = Control.new()
+	g.season_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	g.season_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.hud.add_child(g.season_card)
+	g.season_card_title = title(g.season_card, "", Vector2(0, 236), 54)
+	g.season_card_title.size = Vector2(1280, 80)
+	g.season_card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	g.season_card_sub = g._label(g.season_card, "", Vector2(0, 318), 13, GOLD)
+	g.season_card_sub.size = Vector2(1280, 24)
+	g.season_card_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line(g.season_card, Vector2(560, 352), 160)
+	g.season_card.hide()
+	var top_left = []
+	var top_right = []
+	var bottom_left = []
+	for child in g.hud.get_children():
+		if child is Control and child != g.season_card and child != g.toast_panel and child.size.x < 700:
+			var at = child.position
+			if at.y < 150 and at.x < 400:
+				top_left.append(child)
+			elif at.y < 150 and at.x > 900:
+				top_right.append(child)
+			elif at.y > 570 and at.x < 440:
+				bottom_left.append(child)
+	g.hud_fade_groups = [
+		{"rect": Rect2(20, 20, 330, 90), "nodes": top_left},
+		{"rect": Rect2(1050, 15, 230, 120), "nodes": top_right},
+		{"rect": Rect2(30, 580, 400, 125), "nodes": bottom_left},
+	]
 
 func show_menu() -> void:
 	g.state = "menu"
@@ -128,9 +157,10 @@ func show_menu() -> void:
 	y += 47
 	menu_button(g.modal, "旅途须知", Rect2(75, y, 330, 39), g.show_help)
 	menu_button(g.modal, "设置", Rect2(75, y + 41, 330, 39), g.show_settings)
-	menu_button(g.modal, "离开森林", Rect2(75, y + 82, 330, 39), g.quit_game)
+	if not OS.has_feature("web"):
+		menu_button(g.modal, "离开森林", Rect2(75, y + 82, 330, 39), g.quit_game)
 	g._label(g.modal, "GGOSS   /   生命循环 · 生态因果", Vector2(90, 680), 10, Color("6f9285"))
-	g._label(g.modal, "v0.2  ·  四季回响", Vector2(1100, 680), 10, Color("93aa98"))
+	g._label(g.modal, "v1.0  ·  四季回响", Vector2(1100, 680), 10, Color("93aa98"))
 	if g.using_controller:
 		first.grab_focus()
 	if not WorldState.load_notice.is_empty():
@@ -172,16 +202,16 @@ func show_help() -> void:
 	art(g.modal, "modal")
 	title(g.modal, "旅途须知", Vector2(92, 103), 33)
 	g._label(g.modal, "LEAVE A PATH FOR THOSE WHO FOLLOW", Vector2(95, 155), 11, GOLD)
-	var keys = ["A / D   ·   ← / →", "空格", "W / S", "E", "Shift · 短按", "Shift · 长按", "Tab / I", "Esc / F11"]
-	var meanings = ["行走", "跳跃；短按降低跳跃高度", "夏季攀爬藤蔓", "与身边的森林互动", "消耗 25 季灵，跨入下一季", "按住 1.2 秒，归土长眠", "查看季核与生态回响", "暂停 / 切换全屏"]
+	var keys = ["A / D   ·   ← / →", "空格", "S   ·   ↓", "Shift · 短按", "Shift · 长按", "Tab / I", "Esc / F11"]
+	var meanings = ["行走；季障打开后，走到尽头进入下一季", "跳跃；短按降低跳跃高度", "蹲下；走进低矮通道时会自动蹲下", "消耗 25 季灵跃迁；在季障前成功会撕开它", "按住 2.5 秒归土；在季障前长眠会打开它", "查看季核、季障与旅途", "暂停 / 切换全屏"]
 	for i in keys.size():
 		g._label(g.modal, keys[i], Vector2(97, 217 + i * 43), 15, g.MINT)
 		g._label(g.modal, meanings[i], Vector2(286, 217 + i * 43), 15, g.PAPER)
 	line(g.modal, Vector2(658, 211), 330, true)
 	title(g.modal, "森林记得。", Vector2(718, 219), 27)
-	var story = g._label(g.modal, "在矮洞中把圆种核推入土床，\n拾取释放的青色季核。\n\n四季改变的是同一片森林。\n你留下的种子、藤蔓、溪水和根桥，\n会成为下一代的道路。\n\n归土后，从春季找回遗落的季核。\n带着任意剩余季灵抵达母树祭坛，\n短按 Shift，让四季再次流动。", Vector2(720, 278), 16, DIM)
-	story.size = Vector2(420, 300)
-	g._label(g.modal, "手柄：左摇杆移动 · A 跳跃 · X 交互 · RB 换季 · Y 季核 · Start 暂停", Vector2(97, 606), 12, GOLD)
+	var story = g._label(g.modal, "每一季的尽头都有一道季障。\n\n在季障前短按 Shift：赌上性命跃迁，\n成功则撕开它，带着季核前进。\n在季障前长按 Shift：长眠于此，\n季障从此为后来者敞开。\n\n冬之冢的冰棘只为长眠者融化。\n打开四道季障，把季核带到归种之地。", Vector2(720, 268), 16, DIM)
+	story.size = Vector2(440, 320)
+	g._label(g.modal, "手柄：左摇杆移动 · A 跳跃 · RB 跃迁 · Y 季核 · Start 暂停", Vector2(97, 606), 12, GOLD)
 	g._button(g.modal, "返回", Rect2(973, 593, 190, 43), g.show_menu, true)
 
 func show_inventory() -> void:
@@ -204,33 +234,81 @@ func show_inventory() -> void:
 	g._label(g.modal, spirit, Vector2(229, 464), 23, g.MINT)
 	g._label(g.modal, "四季灵力的结晶\n归土后，留在原处等待下一代。", Vector2(154, 518), 14, DIM)
 	title(g.modal, "跃迁与季灵", Vector2(535, 205), 24)
-	g._label(g.modal, "短按 Shift  −25 季灵    /    长按 1.2 秒  归土\n祭坛接受任意剩余季灵，最后一次跃迁不会随机死亡。", Vector2(538, 251), 14, DIM)
+	g._label(g.modal, "短按 Shift  −25 季灵    /    长按 2.5 秒  归土\n在季障前跃迁成功或长眠，季障会永久打开。", Vector2(538, 251), 14, DIM)
 	var risks = ["春 → 夏  20%", "夏 → 秋  30%", "秋 → 冬  50%", "冬 → 春  100%"]
 	for i in 4:
 		g._label(g.modal, risks[i], Vector2(540 + i * 155, 319), 13, GOLD)
 	line(g.modal, Vector2(538, 358), 625)
-	title(g.modal, "留给后来者的森林", Vector2(535, 386), 23)
-	var names = ["种核入土", "藤蔓改向", "溪流改道", "冬门开启"]
-	var values = [WorldState.seed_planted, WorldState.vine_turned, WorldState.stream_diverted, WorldState.winter_open]
+	title(g.modal, "这段旅途", Vector2(535, 386), 23)
+	var core_where = "随身携带" if WorldState.has_core else "留在" + WorldState.SEASON_NAMES[WorldState.core_scene]
+	var facts = ["第 %d 代" % WorldState.generation, "归土 %d 次" % WorldState.deaths, "跃迁 %d 次" % WorldState.shifts, "季核 · " + core_where]
 	for i in 4:
-		g._label(g.modal, ("◆  " if values[i] else "◇  ") + names[i], Vector2(540 + i * 155, 437), 14, g.MINT if values[i] else DIM)
-	var history = "根桥 %d 处  ·  第 %d 代" % [WorldState.root_bridges.size(), WorldState.generation]
+		g._label(g.modal, facts[i], Vector2(540 + i * 155, 437), 14, g.MINT)
+	for i in 4:
+		var opened = WorldState.is_seal_open(i)
+		var info = WorldState.seals_open.get(str(i), {})
+		var text = "%s · %s" % [WorldState.SHORT_NAMES[i], WorldState.seal(i).get("name", "季障")]
+		text += ("  已开 · 第%d代" % int(info.get("generation", 0))) if opened and not info.is_empty() else "  封闭"
+		g._label(g.modal, text, Vector2(540 + i * 155, 470), 12, g.MINT if opened else Color("8a9a8f"))
 	if not WorldState.history.is_empty():
-		history += "\n" + WorldState.history[0]
-	var note = g._label(g.modal, history, Vector2(540, 483), 13, DIM)
-	note.size = Vector2(620, 68)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var note = g._label(g.modal, WorldState.history[0], Vector2(540, 510), 13, DIM)
+		note.size = Vector2(620, 68)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	g._button(g.modal, "返回森林   [ Tab / Esc ]", Rect2(918, 591, 247, 44), g.resume, true)
+
+func show_rebirth(summary: Dictionary) -> void:
+	g.state = "rebirth"
+	g.hud.hide()
+	g._begin_modal(0.96)
+	art(g.modal, "modal")
+	var gen = int(summary.generation)
+	g._label(g.modal, "RETURNED TO THE SOIL", Vector2(99, 150), 12, GOLD)
+	title(g.modal, "第 %d 代 · 归土" % gen, Vector2(93, 182), 44)
+	var reason = g._label(g.modal, str(summary.reason), Vector2(99, 262), 17, g.PAPER)
+	reason.size = Vector2(620, 50)
+	reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line(g.modal, Vector2(99, 322), 520)
+	var lines: Array[String] = []
+	var season_index = int(summary.season)
+	if summary.opened:
+		lines.append("◆  %s的%s吸收了它的养分，从此为后来者敞开。" % [WorldState.SEASON_NAMES[season_index], WorldState.seal(season_index).get("name", "季障")])
+	elif season_index < WorldState.FINAL and not WorldState.is_seal_open(season_index):
+		lines.append("·  %s的%s仍然封闭。" % [WorldState.SEASON_NAMES[season_index], WorldState.seal(season_index).get("name", "季障")])
+	if summary.carried:
+		lines.append("·  季核留在了%s，季灵已经回满。" % WorldState.SEASON_NAMES[int(summary.core_scene)])
+	else:
+		lines.append("·  季核仍在%s等待。" % WorldState.SEASON_NAMES[WorldState.core_scene])
+	lines.append("·  已打开的季障：%d / 4" % WorldState.seals_opened_count())
+	for i in lines.size():
+		var label = g._label(g.modal, lines[i], Vector2(99, 350 + i * 36), 16, g.MINT if lines[i].begins_with("◆") else DIM)
+		label.size = Vector2(700, 30)
+	title(g.modal, "第 %d 代季芽，在春之谷苏醒。" % WorldState.generation, Vector2(99, 520), 24)
+	g._label(g.modal, "季芽不会继承记忆。森林会。", Vector2(101, 566), 14, DIM)
+	var hint = g._label(g.modal, "按任意键继续", Vector2(1040, 640), 13, GOLD)
+	hint.modulate.a = 0
+	var tween = g.create_tween()
+	tween.tween_interval(1.1)
+	tween.tween_property(hint, "modulate:a", 1.0, 0.4)
 
 func show_ending() -> void:
 	g.state = "ending"
 	g.hud.hide()
-	g._begin_modal(0.64)
+	g._begin_modal(0.8)
 	art(g.modal, "modal")
 	g._label(g.modal, "THE FOREST REMEMBERS", Vector2(99, 158), 12, GOLD)
 	title(g.modal, "四季，再次流动。", Vector2(91, 211), 45)
-	g._label(g.modal, "母树之心收到了最后一缕季灵。\n那些未走完的路，终于被后来者走到尽头。\n\n季芽不会继承记忆。森林会。", Vector2(99, 316), 18, g.PAPER)
-	g._label(g.modal, "第 %d 代  ·  %d 次归土  ·  %d 处根桥" % [WorldState.generation, WorldState.deaths, WorldState.root_bridges.size()], Vector2(99, 474), 13, g.MINT)
+	g._label(g.modal, "季核落入归种之地，四季重新连成一片。\n那些未走完的路，终于被后来者走到尽头。\n\n季芽不会继承记忆。森林会。", Vector2(99, 316), 18, g.PAPER)
+	g._label(g.modal, "第 %d 代  ·  %d 次归土  ·  %d 次跃迁" % [WorldState.generation, WorldState.deaths, WorldState.shifts], Vector2(99, 474), 13, g.MINT)
+	# The lineage: every generation and what it left behind.
+	title(g.modal, "森林记得", Vector2(760, 200), 22)
+	line(g.modal, Vector2(760, 238), 420)
+	var entries = WorldState.lineage.slice(maxi(0, WorldState.lineage.size() - 8))
+	for i in entries.size():
+		var e = entries[i]
+		var what = "、".join(e.deeds) if not e.deeds.is_empty() else e.end
+		var row = g._label(g.modal, "第 %d 代   %s" % [int(e.generation), what], Vector2(760, 254 + i * 44), 13, g.MINT if not e.deeds.is_empty() else DIM)
+		row.size = Vector2(440, 40)
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	g._button(g.modal, "再种下一颗灵种", Rect2(99, 545, 273, 48), g.show_new_game_confirmation, true)
 	menu_button(g.modal, "回到标题", Rect2(389, 546, 184, 47), g.show_menu)
 
@@ -250,6 +328,11 @@ func show_settings() -> void:
 	fullscreen_check = _checkbox("全屏   [ F11 ]", g.fullscreen, Vector2(706, 267), func(v): g.fullscreen = v; g.apply_preferences(true))
 	_checkbox("林间指引与交互提示", g.hints_enabled, Vector2(706, 322), func(v): g.hints_enabled = v; g.apply_preferences())
 	_checkbox("减少动态效果", g.reduced_motion, Vector2(706, 377), func(v): g.reduced_motion = v; g.apply_preferences())
+	if OS.has_feature("web"):
+		g._label(g.modal, "设置会自动保存。
+手柄与键鼠可随时切换。", Vector2(100, 453), 14, DIM)
+		g._button(g.modal, "完成", Rect2(941, 591, 220, 44), close_settings, true)
+		return
 	g._label(g.modal, "窗口分辨率", Vector2(710, 445), 14, DIM)
 	var option = OptionButton.new()
 	option.position = Vector2(871, 435)

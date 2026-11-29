@@ -9,6 +9,10 @@ const GaugeScript = preload("res://scripts/core_gauge.gd")
 const INK = Color("10252a")
 const PAPER = Color("e7e8ce")
 const MINT = Color("89d6bf")
+## Seconds Shift must be held to rest (end this life). Long enough that nobody does it by accident.
+const REST_HOLD = 2.5
+## The rest bar only appears once a press is clearly not a tap.
+const REST_SHOW = 0.4
 const MUTED = Color("a8beb3")
 
 var forest: Node2D
@@ -39,7 +43,7 @@ var toast_time = 0.0
 var play_time = 0.0
 var auto_save_time = 0.0
 var ignore_action_frame = -1
-var theme_font: SystemFont
+var theme_font: Font
 var presentation
 var effects: Node2D
 var game_audio: Node
@@ -54,11 +58,24 @@ var foot_timer = 0.0
 var camera_impact = 0.0
 var quitting = false
 var journey_started = false
+var rebirth_ready_time = 0.0
+var hud_fade_groups: Array = []
+var season_card: Control
+var season_card_title: Label
+var season_card_sub: Label
+var season_tween: Tween
+## Stuck detection for the firefly guide.
+const GUIDE_AFTER = 30.0
+var guide_best = 1 << 30
+var guide_stuck = 0.0
+var guide_start = 0
+var guide_lost = 0.0
+var guide_told = false
+var guide_check = 0.0
 
 func _ready() -> void:
 	_setup_input()
-	theme_font = SystemFont.new()
-	theme_font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "sans-serif"])
+	theme_font = WorldState.ui_font()
 	forest = ForestScript.new()
 	add_child(forest)
 	player = PlayerScript.new()
@@ -69,7 +86,7 @@ func _ready() -> void:
 	camera.position = Vector2(640, 360)
 	camera.position_smoothing_enabled = false
 	camera.limit_left = 0
-	camera.limit_right = 4000
+	camera.limit_right = 1280
 	camera.limit_top = 0
 	camera.limit_bottom = 720
 	add_child(camera)
@@ -104,6 +121,10 @@ func _ready() -> void:
 		call_deferred("_run_tests")
 	elif "--capture" in OS.get_cmdline_user_args():
 		call_deferred("_capture")
+	elif "--explore" in OS.get_cmdline_user_args():
+		call_deferred("_explore")
+	elif "--playthrough" in OS.get_cmdline_user_args():
+		call_deferred("_playthrough")
 	elif "--check-launch" in OS.get_cmdline_user_args():
 		get_tree().create_timer(0.5).timeout.connect(quit_game)
 
@@ -138,7 +159,7 @@ func _build_hud() -> void:
 
 func _process(delta: float) -> void:
 	player.enabled = state == "play" and not transitioning
-	forest.core_visible = WorldState.seed_planted or WorldState.core_found
+	forest.core_visible = true
 	if state != "play":
 		return
 	play_time += delta
@@ -147,22 +168,24 @@ func _process(delta: float) -> void:
 	_update_hud()
 	if transitioning:
 		return
-	camera.position.x = lerpf(camera.position.x, clampf(player.position.x + player.facing * 75, 640, 3360), 1 - exp(-delta * 5))
+	_sync_camera(false)
 	camera_impact = move_toward(camera_impact, 0, delta * 6)
 	camera.offset = Vector2(sin(play_time * 63), cos(play_time * 49)) * camera_impact if not reduced_motion else Vector2.ZERO
 	foot_timer -= delta
 	if player.walking and foot_timer <= 0:
 		foot_timer = 0.26
 		game_audio.tone("step")
-		effects.burst(player.position + Vector2(-player.facing * 9, 26), Color("bac6a0"), 2, 25)
-	_update_interaction_prompt()
-	player.climb_available = forest.can_climb(player.position)
-	player.in_water = WorldState.stream_diverted and Rect2(2150, 510, 300, 80).has_point(player.position)
-	if player.position.y > 790:
-		die("季芽落入断谷，化作了森林的养分。")
+		effects.burst(player.position + Vector2(-player.facing * 6, 16), Color("bac6a0"), 2, 20)
+	if player.position.y > 740:
+		die("季芽落入深渊，化作了森林的养分。")
 		return
-	if not WorldState.has_core and forest.core_visible and player.position.distance_to(WorldState.core_position) < 44:
+	if not WorldState.has_core and forest.core_visible and WorldState.core_scene == WorldState.season and player.position.distance_to(WorldState.core_position) < 30:
 		pickup_core()
+	if forest.at_walk_exit(player.position):
+		walk_to_next_scene()
+		return
+	_check_seal_reveal()
+	_update_guide(delta)
 	if Engine.get_process_frames() == ignore_action_frame:
 		return
 	if Input.is_action_just_pressed("pause_game"):
@@ -171,19 +194,22 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("inventory"):
 		show_inventory()
 		return
-	if Input.is_action_just_pressed("interact"):
-		interact()
 	if Input.is_action_just_pressed("shift_season"):
 		shift_hold = 0
 		shift_latched = false
 	if Input.is_action_pressed("shift_season") and not shift_latched:
 		shift_hold += delta
-		if shift_hold >= 1.2:
+		if shift_hold >= REST_HOLD:
 			shift_latched = true
-			die("季芽选择在此长眠，将道路留给下一代。")
+			var at_seal = forest.at_seal(player.position)
+			die("在%s前长眠，把养分交给了森林。" % forest.seal_data.get("name", "季障") if at_seal else "季芽选择在此长眠，将道路留给下一代。", at_seal)
 	if Input.is_action_just_released("shift_season"):
-		if not shift_latched and shift_hold > 0:
+		# A tap shifts. Letting go once the rest bar is showing cancels the rest instead,
+		# so backing out of a rest never fires a risky shift by surprise.
+		if not shift_latched and shift_hold > 0 and shift_hold <= REST_SHOW:
 			animate_shift()
+		elif not shift_latched and shift_hold > REST_SHOW:
+			toast("已取消长眠", "短按 Shift 跃迁；按住 2.5 秒才会长眠。", 2.5)
 		shift_hold = 0
 	auto_save_time += delta
 	if auto_save_time >= 8 and player.is_on_floor():
@@ -204,6 +230,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event.is_pressed() or event.is_echo():
 		return
+	if state == "rebirth":
+		if Time.get_ticks_msec() / 1000.0 >= rebirth_ready_time and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
+			resume()
+			get_viewport().set_input_as_handled()
+		return
 	if state == "settings" and (event.is_action("pause_game") or event.is_action("ui_cancel")):
 		presentation.close_settings()
 		ignore_action_frame = Engine.get_process_frames()
@@ -216,138 +247,191 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _update_hud() -> void:
-	season_label.text = WorldState.SEASON_NAMES[WorldState.season]
-	generation_label.text = "第 %d 代  ·  %s" % [WorldState.generation, ["萌发", "舒展", "回响", "归根"][WorldState.season]]
+	var s = WorldState.season
+	season_label.text = WorldState.SEASON_NAMES[s]
+	generation_label.text = "第 %d 代  ·  %s" % [WorldState.generation, ["萌发", "舒展", "回响", "归根", "归种"][s]]
 	spirit_label.text = "%d" % WorldState.spirit if WorldState.has_core else "—"
-	for i in 4:
-		season_chips[i].modulate = MINT if i == WorldState.season else Color("6d8579")
-	var rate = roundi(WorldState.DEATH_RISK[WorldState.season] * 100)
-	risk_label.text = "%s → %s  ·  归土风险 %d%%" % [["春", "夏", "秋", "冬"][WorldState.season], ["夏", "秋", "冬", "春"][WorldState.season], rate]
-	risk_label.modulate = Color("e7b994") if rate >= 50 else Color.WHITE
-	objective_label.text = _objective().replace("当前目标  /  ", "").replace("最终目标  /  ", "")
+	for i in season_chips.size():
+		season_chips[i].modulate = MINT if i == s else Color("6d8579")
+	if s == WorldState.FINAL:
+		risk_label.text = "最后的跃迁  ·  不会归土"
+		risk_label.modulate = Color.WHITE
+	else:
+		var rate = roundi(WorldState.DEATH_RISK[s] * 100)
+		risk_label.text = "%s → %s  ·  归土风险 %d%%" % [WorldState.SHORT_NAMES[s], "春" if s == 3 else WorldState.SHORT_NAMES[s + 1], rate]
+		risk_label.modulate = Color("e7b994") if rate >= 50 else Color.WHITE
+	objective_label.text = _objective()
 	objective_label.visible = hints_enabled
 	presentation.objective_heading.visible = hints_enabled
 	var context = _context()
 	context_label.text = context[0]
 	context_detail.text = context[1]
 	if using_controller:
-		context_label.text = context_label.text.replace("Shift", "RB").replace("E ·", "X ·").replace("W / S", "左摇杆 ↑ / ↓")
+		context_label.text = context_label.text.replace("Shift", "RB")
 	context_label.visible = hints_enabled
 	context_detail.visible = hints_enabled
-	presentation.controls_hint.text = "左摇杆  移动   A  跳跃   X  交互   RB  换季" if using_controller else "A / D  移动    空格  跳跃    E  交互"
+	presentation.controls_hint.text = "左摇杆  移动   A  跳跃   下  蹲下   RB  跃迁" if using_controller else "A / D  移动    空格  跳跃    S  蹲下    Shift  跃迁"
 	presentation.controls_hint.visible = hints_enabled
-	progress_line.visible = shift_hold > 0.2
-	progress_fill.size.x = 180 * clampf(shift_hold / 1.2, 0, 1)
+	progress_line.visible = shift_hold > REST_SHOW
+	progress_fill.size.x = 180 * clampf((shift_hold - REST_SHOW) / (REST_HOLD - REST_SHOW), 0, 1)
 	toast_panel.modulate.a = minf(1, toast_time * 1.5)
-	if shift_hold > 0.20:
-		context_label.text = "归土长眠  ·  %d%%" % mini(100, roundi(shift_hold / 1.2 * 100))
-		context_detail.text = "将养分和道路留给下一代。"
+	# Corner HUD pieces step aside when the Seasonling walks behind them.
+	var screen = player.position - camera.position + Vector2(640, 360) - camera.offset
+	for group in hud_fade_groups:
+		var hidden = group.rect.grow(18).has_point(screen)
+		for node in group.nodes:
+			node.modulate.a = move_toward(node.modulate.a, 0.18 if hidden else 1.0, get_process_delta_time() * 4)
+	if shift_hold > REST_SHOW:
+		context_label.text = "归土长眠  ·  %d%%" % mini(100, roundi((shift_hold - REST_SHOW) / (REST_HOLD - REST_SHOW) * 100))
+		context_detail.text = "继续按住结束此生；松开则取消。季核会留在原地。"
 		context_label.show()
 		context_detail.show()
 
+## When the player makes no progress towards the goal for a while, a firefly shows the way.
+## Progress is measured on the explorer's route graph (moves left to the seal or exit).
+func _update_guide(delta: float) -> void:
+	guide_stuck += delta
+	guide_check -= delta
+	if guide_check > 0:
+		return
+	guide_check = 0.2
+	if WorldState.current_route(WorldState.season).is_empty() or transitioning:
+		return
+	var p = WorldState.nearest_route_point(WorldState.season, player.position)
+	if p.is_empty():
+		# Standing somewhere the route does not cover: probably a pit with no way back up.
+		if player.is_on_floor():
+			guide_lost += 0.2
+		if guide_lost > 15 and not guide_told and hints_enabled:
+			guide_told = true
+			toast("这里好像没有出路", "四处试试助跑跳和蹲下。实在出不去，就按住 Shift 2.5 秒长眠——下一代会从春之谷重新出发，季核也会落回能走到的地方。", 10)
+		return
+	guide_lost = 0
+	var d = int(p[2])
+	if d < guide_best:
+		guide_best = d
+		guide_stuck = 0
+		if forest.guide_on and guide_start - d >= 4:
+			forest.guide_on = false
+	if d == 0:
+		forest.guide_on = false
+		return
+	if not forest.guide_on and guide_stuck >= GUIDE_AFTER and hints_enabled:
+		forest.guide_on = true
+		guide_start = guide_best
+		toast("萤火来引路了", "跟着光点走。按住空格跳得更高，助跑能跳得更远；低矮的缝隙会自动蹲下。", 7)
+	if forest.guide_on:
+		forest.guide_path = WorldState.route_path(WorldState.season, p, 10)
+
+func _reset_guide() -> void:
+	guide_best = 1 << 30
+	guide_stuck = 0
+	guide_lost = 0
+	guide_told = false
+	forest.guide_on = false
+	forest.guide_path = PackedVector2Array()
+
+func _seal_name(index: int) -> String:
+	return WorldState.SEASON_NAMES[index] + "的" + str(WorldState.seal(index).get("name", "季障"))
+
 func _objective() -> String:
-	if not WorldState.seed_planted:
-		return "推动圆种核入土，释放青色季核。"
+	var s = WorldState.season
+	var closed = forest.seal_closed()
+	var meters = int(absf(float(forest.seal_data.get("x", 0)) - player.position.x) / 20) if closed else 0
 	if not WorldState.has_core:
-		return "找回前代的季核  ·  %s %d 米" % ["→" if player.position.x < WorldState.core_position.x else "←", int(absf(player.position.x - WorldState.core_position.x) / 20)]
-	if not WorldState.vine_turned:
-		return "在夏季引导藤蔓，登上高地。"
-	if not WorldState.stream_diverted:
-		return "在秋季移开巨石，让溪水改道。"
-	if not WorldState.winter_open:
-		return "在冬季压下承重台，打开母树之门。"
-	return "带着仍有季灵的季核，抵达母树祭坛。"
+		if WorldState.core_scene == s:
+			var dx = WorldState.core_position.x - player.position.x
+			return "找到青色季核  ·  %s %d 米" % ["→" if dx > 0 else "←", int(absf(dx) / 20)]
+		if WorldState.core_scene > s:
+			if closed:
+				return "季核在前方的%s，但%s还封着。没有季核无法跃迁——在它面前长眠，为下一代开路。" % [WorldState.SEASON_NAMES[WorldState.core_scene], _seal_name(s)]
+			return "季核在%s，一路向右前进。" % WorldState.SEASON_NAMES[WorldState.core_scene]
+		return "季核留在了身后的%s。" % WorldState.SEASON_NAMES[WorldState.core_scene]
+	if s == WorldState.FINAL:
+		return "走到种子放置地，短按 Shift 完成最后的跃迁。"
+	if closed and s == 3:
+		return "冰棘只为长眠者融化。走到冰棘前（→ %d 米），长按 Shift。" % meters
+	if closed:
+		return "前往%s（→ %d 米）。在它面前跃迁，或长眠。" % [_seal_name(s), meters]
+	if s == 3:
+		return "冰棘已融化。向右走出冬之冢，前往归种之地。"
+	return "季障已经打开。向右走到尽头，进入下一季。"
 
 func _context() -> Array[String]:
-	var x = player.position.x
-	if absf(x - 3750) < 145:
-		return ["短按 Shift · 将剩余季灵注入母树", "祭坛跃迁不会随机死亡；只需仍有季灵。长按 Shift 仍会长眠。"]
-	if absf(x - 3290) < 110 and not WorldState.winter_open:
-		return ["E · 压下承重石台" if WorldState.season == 3 else "承重石台 · 需要冬季共生能力", "季芽的形体不变，冬季与根系共鸣后可以承受重石。"]
-	if absf(x - 2360) < 165 and not WorldState.stream_diverted:
-		return ["E · 推动巨石，释放溪流" if WorldState.season == 2 else "堵塞的溪流 · 需要秋季力量", "改道后旧路会积水，新的踏脚石将出现在断谷中。"]
-	if absf(x - 1645) < 170 and not WorldState.vine_turned:
-		return ["E · 改变藤蔓方向    W / S · 攀爬" if WorldState.season == 1 else "藤蔓高地 · 夏季可以攀爬和引导藤蔓", "同一位置，四季会出现不同的通路；已经引导的枝干会跨代保留。"]
-	if absf(x - 1645) < 170 and WorldState.season == 1:
-		return ["W / S · 沿藤蔓攀爬，登高后向右", "先沿藤蔓上升，再踩枝干通过高台。空格可以从藤蔓上跳离。"]
-	if x > 500 and x < 880 and not WorldState.seed_planted:
-		return ["E · 将圆种核推向右侧土床", "圆形棕色种核是环境机关；青色菱形季核才是换季道具。"]
+	var s = WorldState.season
+	if forest.at_seed_site(player.position):
+		if WorldState.has_core:
+			return ["短按 Shift · 将季核种入大地", "最后一次跃迁不会随机归土；只需季核仍有季灵。"]
+		return ["种子放置地 · 需要季核", "季核还没带到这里。"]
+	if player.low_passage_ahead() and not player.crouching:
+		return ["低矮通道 · 走进去会自动蹲下", "也可以按住 S / ↓ 主动蹲下。"]
+	if forest.at_seal(player.position):
+		var seal_name = str(forest.seal_data.get("name", "季障"))
+		if s == 3:
+			return ["长按 Shift · 在冰棘前长眠", "冬季跃迁必然归土，燃尽的身体也融不开冰棘。只有长眠，能让它为后来者融化。"]
+		if not WorldState.has_core:
+			return ["长按 Shift · 长眠于此", "没有季核无法跃迁。你的养分会让%s为下一代让开道路。" % seal_name]
+		if WorldState.spirit < WorldState.SHIFT_COST:
+			return ["季灵不足 · 长按 Shift 长眠于此", "%s会为后来者打开；季核留在这里，以满季灵等待下一代。" % seal_name]
+		return ["短按 Shift 跃迁 · 撕开%s  ·  归土风险 %d%%" % [seal_name, roundi(WorldState.DEATH_RISK[s] * 100)], "成功：季障永久敞开，你带着季核前往%s。失败：此生结束，季障仍在。\n长按 Shift：确定长眠于此，%s为后来者让路。" % [WorldState.SEASON_NAMES[s + 1], seal_name]]
 	if not WorldState.has_core:
-		return ["寻找青色季核 · 触碰即可拾取", "死亡后道具停留在原坐标，可在春季找回；先前改变的森林仍在。"]
-	if x > 930 and x < 1410 and not 0 in WorldState.root_bridges and WorldState.season == 0:
-		return ["断谷无法直接跳过 · 试试短按 Shift", "夏季此处会长出树木。跃迁保留位置，春 → 夏归土概率为 20%。"]
+		return ["寻找青色季核 · 触碰即可拾取", "没有季核时无法跃迁，只能步行。"]
+	if s == WorldState.FINAL:
+		return ["向右寻找发光的土壤  →", "那里就是种子放置地。"]
 	if WorldState.spirit < WorldState.SHIFT_COST:
-		return ["季灵不足 · 长按 Shift 1.2 秒长眠", "下一代找回季核后，季灵恢复至 100；若已到祭坛，余下 1 点也能通关。"]
-	return ["向母树前进  →", "短按 Shift 换季消耗 25 季灵；用 E 改变环境，前代留下的道路不会重置。"]
-
-func interact() -> void:
-	var x = player.position.x
-	if absf(x - 602) < 130 and absf(player.position.y - 520) < 95 and not WorldState.seed_planted:
-		WorldState.seed_planted = true
-		WorldState.seed_generation = WorldState.generation
-		WorldState.log_echo("将种核推入土床；低处根门打开，来世会长出新树。")
-		forest.build()
-		forest.seed_x = 602
-		forest.seed_moving = true
-		toast("种核落土 · 根门松开", "触碰右侧的青色季核。下一代，新树会形成平台，也会挡住低处旧路。", 7)
-	elif absf(x - 1645) < 130 and not WorldState.vine_turned:
-		if WorldState.season != 1:
-			toast("藤蔓尚未舒展", "在夏季按 E 引导生长，W / S 攀爬藤蔓。")
-			return
-		WorldState.vine_turned = true
-		WorldState.log_echo("重引藤蔓，枝干连接了高地与河岸。")
-		forest.build()
-		toast("生态回响 · 藤蔓改向", "枝干已朝右延伸。攀爬或踩着新枝前往高地，这条路线会被继承。")
-	elif absf(x - 2360) < 135 and not WorldState.stream_diverted:
-		if WorldState.season != 2:
-			toast("巨石纹丝不动", "在秋季借助根系力量，按 E 推开巨石。")
-			return
-		WorldState.stream_diverted = true
-		WorldState.log_echo("移走巨石，溪流改道。旧路积水，新路露出石阶。")
-		forest.build()
-		toast("生态回响 · 溪流改道", "浅水会减慢移动，但断谷中出现了可用的踏脚石。")
-	elif absf(x - 3290) < 95 and absf(player.position.y - 520) < 90 and not WorldState.winter_open:
-		if WorldState.season != 3:
-			toast("石台需要更多承重", "冬季可与根系共鸣，在石台上按 E 打开永冬之门。")
-			return
-		WorldState.winter_open = true
-		WorldState.log_echo("承受重石，打开永冬之门。母树的祭坛已经可达。")
-		forest.build()
-		toast("生态回响 · 永冬之门开启", "向右抵达母树。保留季灵，在祭坛短按 Shift 注入剩余能量。", 7)
-	else:
-		toast("森林的细语", "靠近种核、藤蔓、巨石或承重石台时，用 E 与环境互动。", 3)
-	player.position = forest.clear_position(player.position)
-	game_audio.tone("echo")
-	effects.burst(player.position, MINT, 24, 130)
-	WorldState.save_game(player.position)
+		return ["季灵不足 · 长按 Shift 2.5 秒长眠", "季核会留在原地，季灵回满后等待下一代。"]
+	if forest.seal_closed():
+		return ["向右前进  →", "季障前的跃迁会把它永久撕开；在别处跃迁，季障仍会挡住后来者。"]
+	return ["向右前进  →", "走到尽头进入下一季。"]
 
 func pickup_core() -> void:
 	game_audio.tone("pickup")
 	effects.burst(player.position, MINT, 30, 120)
 	WorldState.has_core = true
-	WorldState.core_found = true
 	WorldState.spirit = 100
-	WorldState.log_echo("拾起季核，季灵重新充满。")
+	WorldState.log_echo("在%s拾起季核，季灵重新充满。" % WorldState.SEASON_NAMES[WorldState.season])
 	WorldState.save_game(player.position)
-	toast("已拾取季核 · 季灵 100", "束手无策时，试试短按 Shift。每次消耗 25 季灵并有归土风险；Tab 查看详情。", 8)
+	toast("已拾取季核 · 季灵 100", "束手无策时，短按 Shift 跃迁到下一季。每次消耗 25 季灵，并有归土风险；Tab 查看详情。", 8)
+
+func enter_scene(index: int) -> void:
+	WorldState.season = index
+	forest.build()
+	player.max_x = forest.width
+	player.position = WorldState.spawn(index)
+	player.velocity = Vector2.ZERO
+	player.climbing = false
+	_reset_guide()
+	_sync_camera(true)
+	WorldState.save_game(player.position)
+	show_season_card()
+
+func _sync_camera(snap: bool) -> void:
+	camera.limit_right = int(forest.width)
+	var target = clampf(player.position.x + player.facing * 75, 640, maxf(640, forest.width - 640))
+	camera.position.x = target if snap else lerpf(camera.position.x, target, 1 - exp(-get_process_delta_time() * 5))
 
 func perform_shift(roll: float = -1.0) -> String:
 	if not WorldState.has_core:
-		toast("尚未持有季核", "先解开春之谷的土床机关，或前往前代遗落季核的位置。")
+		toast("尚未持有季核", "先找到青色的季核。")
 		return "no_core"
-	# The altar consumes any positive amount, without applying ordinary cost or death risk.
-	if absf(player.position.x - 3750) < 145 and player.position.y > 400 and WorldState.winter_open:
+	if WorldState.season == WorldState.FINAL:
+		if not forest.at_seed_site(player.position):
+			toast("还没到种子放置地", "向右寻找发光的土壤，再短按 Shift。")
+			return "far"
 		if WorldState.spirit <= 0:
-			toast("母树仍在等待", "季灵已经耗尽。长按 Shift 长眠，下一代拾回满能量的季核。")
+			toast("季核已经黯淡", "季灵耗尽了。长按 Shift 长眠，让下一代带着满季灵的季核回来。")
 			return "empty"
 		WorldState.won = true
 		WorldState.spirit = 0
-		WorldState.log_echo("将最后的季灵注入母树，四季重新开始流动。")
+		WorldState.add_deed("把季核种入归种之地，唤醒了森林")
+		WorldState.lineage.append({"generation": WorldState.generation, "deeds": WorldState.deeds.duplicate(), "end": "归种之地 · 四季重新流动。"})
+		WorldState.deeds.clear()
+		WorldState.log_echo("将季核种入归种之地，四季重新开始流动。")
 		WorldState.save_game(player.position)
 		forest.queue_redraw()
 		return "win"
 	if WorldState.spirit < WorldState.SHIFT_COST:
-		toast("季灵不足，无法跃迁", "长按 Shift 1.2 秒长眠。季核将留在这里，以满季灵等待下一代。")
+		toast("季灵不足，无法跃迁", "长按 Shift 2.5 秒长眠。季核将留在这里，以满季灵等待下一代。")
 		return "empty"
 	WorldState.spirit -= WorldState.SHIFT_COST
 	WorldState.shifts += 1
@@ -358,13 +442,22 @@ func perform_shift(roll: float = -1.0) -> String:
 	game_audio.tone("shift")
 	effects.burst(player.position, MINT, 55, 180)
 	camera_impact = 3.0 if not reduced_motion else 0.0
-	WorldState.season = (WorldState.season + 1) % 4
-	forest.build()
-	player.position = forest.clear_position(player.position)
-	player.velocity.y = minf(player.velocity.y, 0)
-	player.climbing = false
-	WorldState.save_game(player.position)
-	toast("已抵达 " + WorldState.SEASON_NAMES[WorldState.season], "位置没有改变。观察地形的新通路，已发生的生态回响仍然存在。", 5)
+	var from = WorldState.season
+	var tore = forest.at_seal(player.position)
+	if tore:
+		WorldState.open_seal(from, "shift")
+		WorldState.seals_open[str(from)].seen = true
+		WorldState.add_deed("撕开了" + _seal_name(from))
+		WorldState.log_echo("跃迁撕开了%s。" % _seal_name(from))
+	else:
+		WorldState.log_echo("从%s跃迁到%s。" % [WorldState.SEASON_NAMES[from], WorldState.SEASON_NAMES[from + 1]])
+	enter_scene(from + 1)
+	if tore:
+		toast("撕开了%s · 抵达%s" % [WorldState.seal(from).get("name", "季障"), WorldState.SEASON_NAMES[WorldState.season]], "那道季障会为后来的季芽一直敞开。", 6)
+	elif not WorldState.is_seal_open(from):
+		toast("已抵达 " + WorldState.SEASON_NAMES[WorldState.season], "你越过了%s，但它仍然封着——后来者还得打开它。" % _seal_name(from), 6)
+	else:
+		toast("已抵达 " + WorldState.SEASON_NAMES[WorldState.season], "从这一季的入口重新出发。", 5)
 	return "shift"
 
 func animate_shift() -> void:
@@ -383,19 +476,75 @@ func animate_shift() -> void:
 	if result == "win":
 		show_ending()
 
-func die(reason: String) -> void:
+func walk_to_next_scene() -> void:
+	if transitioning:
+		return
+	transitioning = true
+	player.enabled = false
+	var tween = create_tween()
+	tween.tween_property(fade, "modulate:a", 1.0, 0.35)
+	await tween.finished
+	enter_scene(WorldState.season + 1)
+	WorldState.log_echo("步行抵达%s。" % WorldState.SEASON_NAMES[WorldState.season])
+	toast("抵达 " + WorldState.SEASON_NAMES[WorldState.season], "步行穿过季节不消耗季灵。", 4)
+	var out = create_tween()
+	out.tween_property(fade, "modulate:a", 0.0, 0.45)
+	await out.finished
+	transitioning = false
+
+func die(reason: String, at_seal: bool = false) -> void:
 	game_audio.tone("echo")
-	WorldState.bury(player.position, reason)
-	forest.build()
-	player.position = WorldState.resume_position
-	effects.burst(player.position, MINT, 38, 110)
-	player.velocity = Vector2.ZERO
-	player.climbing = false
+	var summary = WorldState.bury(player.position, reason, at_seal)
+	if at_seal:
+		forest.open_seal_now()
+	enter_scene(0)
 	shift_hold = 0
 	shift_latched = true
-	camera.position.x = 640
-	WorldState.save_game(player.position)
-	toast("归土之后 · 第 %d 代苏醒" % WorldState.generation, "季核留在原坐标，季灵回满。前代化作一座根桥；森林记得发生过的一切。", 8)
+	if state == "play" and not WorldState.test_mode:
+		if season_tween:
+			season_tween.kill()
+		season_card.hide()
+		presentation.show_rebirth(summary)
+		rebirth_ready_time = Time.get_ticks_msec() / 1000.0 + 1.1
+	else:
+		var where = WorldState.SEASON_NAMES[WorldState.core_scene]
+		toast("归土之后 · 第 %d 代苏醒" % WorldState.generation, "季核留在%s，季灵已回满。森林记得前代走过的路。" % where, 8)
+
+## The first time a later generation sees a seal an ancestor opened, say who opened it.
+func _check_seal_reveal() -> void:
+	var s = WorldState.season
+	var info = WorldState.seals_open.get(str(s))
+	if info == null or info.get("seen", true) or forest.seal_data.is_empty():
+		return
+	if absf(float(forest.seal_data.x) - player.position.x) > 520:
+		return
+	info.seen = true
+	game_audio.tone("pickup")
+	var seal_name = str(forest.seal_data.get("name", "季障"))
+	if info.how == "rest":
+		toast("第 %d 代在这里长眠" % int(info.generation), "%s吸收了它的养分，为你让开了路。" % seal_name, 7)
+	else:
+		toast("第 %d 代曾在这里撕开季节" % int(info.generation), "%s从那以后一直敞开着。" % seal_name, 7)
+	var span = forest.seal_data.spans[forest.seal_data.spans.size() - 1]
+	effects.burst(Vector2(float(forest.seal_data.x), float(span[1]) - 10), Color(str(forest.seal_data.get("glow", "ffffff"))), 40, 130)
+
+func show_season_card() -> void:
+	if not is_instance_valid(season_card) or WorldState.test_mode:
+		return
+	var s = WorldState.season
+	season_card_title.text = WorldState.SEASON_NAMES[s]
+	season_card_sub.text = WorldState.SEASON_EN[s] + "   ·   第 %d 代" % WorldState.generation
+	season_card.modulate.a = 0
+	season_card.show()
+	if season_tween:
+		season_tween.kill()
+	var tween = create_tween()
+	season_tween = tween
+	tween.tween_interval(0.35)
+	tween.tween_property(season_card, "modulate:a", 1.0, 0.5)
+	tween.tween_interval(1.4)
+	tween.tween_property(season_card, "modulate:a", 0.0, 0.8)
+	tween.tween_callback(season_card.hide)
 
 func toast(title: String, detail: String, seconds: float = 5.0) -> void:
 	toast_label.text = title
@@ -412,23 +561,27 @@ func start_game(fresh: bool = false) -> void:
 	state = "play"
 	hud.show()
 	player.scale = Vector2.ONE
+	forest.build()
+	player.max_x = forest.width
 	player.position = WorldState.resume_position
 	player.velocity = Vector2.ZERO
-	forest.build()
-	player.position = forest.clear_position(player.position)
-	camera.position.x = clampf(player.position.x, 640, 3360)
+	_sync_camera(true)
 	if WorldState.won:
 		show_ending()
 	elif fresh:
-		toast("最后的灵种 · 第一代", "母树在永冬尽头沉睡。先向右探索矮洞，把圆形种核推入土床。", 7)
+		toast("最后的灵种 · 第一代", "穿过四季，把季核带到归种之地。每一季都有一道季障；先在春之谷里找到青色的季核。", 8)
+	show_season_card()
 
 func resume() -> void:
+	var from_rebirth = state == "rebirth"
 	_clear_modal()
 	state = "play"
 	shift_hold = 0
 	shift_latched = true
 	ignore_action_frame = Engine.get_process_frames()
 	hud.show()
+	if from_rebirth:
+		show_season_card()
 
 func show_menu() -> void:
 	if journey_started:
@@ -530,88 +683,126 @@ func _run_tests() -> void:
 	add_child(suite)
 	await suite.run(self)
 
+func _explore() -> void:
+	var bot = load("res://tests/explore.gd").new()
+	add_child(bot)
+	await bot.run(self)
+
+func _playthrough() -> void:
+	var bot = load("res://tests/playthrough.gd").new()
+	add_child(bot)
+	await bot.run(self)
+
 func _capture() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var args = OS.get_cmdline_user_args()
 	var directory = args[args.find("--capture") + 1]
 	DirAccess.make_dir_recursive_absolute(directory)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("title.png"))
+	await _shot(directory, "title")
 	show_help()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("help.png"))
+	await _shot(directory, "help")
 	show_menu()
 	show_settings()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("settings.png"))
+	await _shot(directory, "settings")
 	start_game(true)
-	player.position = Vector2(585, 524)
-	camera.position.x = 640
-	_update_hud()
 	toast_time = 0
 	toast_panel.hide()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("spring_start.png"))
-	WorldState.seed_planted = true
-	WorldState.seed_generation = 1
-	WorldState.core_found = true
+	await get_tree().physics_frame
+	await _shot(directory, "spring_start")
 	WorldState.has_core = true
-	toast_time = 0
-	toast_panel.hide()
+	for i in WorldState.SCENE_KEYS.size():
+		WorldState.spirit = 100 - mini(i, 3) * 25
+		enter_scene(i)
+		for x in [0.25, 0.75]:
+			var points = WorldState.reachable(i)
+			var p = points[int((points.size() - 1) * x)]
+			player.position = Vector2(p[0], p[1])
+			_sync_camera(true)
+			_update_hud()
+			toast_time = 0
+			toast_panel.hide()
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			await _shot(directory, "%s_%d" % [WorldState.SCENE_KEYS[i], int(x * 100)])
 	for i in 4:
-		WorldState.season = i
-		WorldState.spirit = 100 - i * 25
-		player.position = Vector2(1500, 524)
-		forest.build()
-		camera.position.x = 1550
+		enter_scene(i)
+		var seal_x = float(forest.seal_data.x)
+		var spot = Vector2.ZERO
+		for p in WorldState.reachable(i):
+			var v = Vector2(p[0], p[1])
+			if forest.at_seal(v) and (spot == Vector2.ZERO or v.x > spot.x):
+				spot = v
+		player.position = spot - Vector2(40, 0)
+		player.facing = 1
+		_sync_camera(true)
+		camera.position.x = clampf(seal_x - 200, 640, forest.width - 640)
+		_update_hud()
+		toast_time = 0
+		toast_panel.hide()
+		await get_tree().physics_frame
+		await _shot(directory, "seal_%s_closed" % WorldState.SCENE_KEYS[i])
+		WorldState.open_seal(i, "rest")
+		WorldState.echoes.append({"scene": i, "x": spot.x, "y": spot.y, "generation": 2})
+		forest.open_seal_now()
 		_update_hud()
 		await get_tree().physics_frame
+		await _shot(directory, "seal_%s_open" % WorldState.SCENE_KEYS[i])
+	enter_scene(0)
+	player.position = Vector2(800, 217)
+	player.crouching = false
+	player._set_crouch(true)
+	player.facing = 1
+	_sync_camera(true)
+	_update_hud()
+	for f in 20:
 		await get_tree().physics_frame
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(directory.path_join("season_%d.png" % i))
+	await _shot(directory, "crouch_tunnel")
+	player._set_crouch(false)
+	# The firefly guide, as a stuck player would see it.
+	enter_scene(1)
+	player.enabled = true
+	player.position = Vector2(2300, 300)
+	for f in 30:
+		await get_tree().physics_frame
+	guide_stuck = GUIDE_AFTER + 1
+	guide_check = 0
+	for f in 75:
+		await get_tree().physics_frame
+	_sync_camera(true)
+	forest.guide_clock = 1.3
+	await _shot(directory, "firefly_guide")
+	presentation.show_rebirth({"generation": 2, "season": 1, "reason": "在藤幕前长眠，把养分交给了森林。", "opened": true, "carried": true, "core_scene": 1})
+	await _shot(directory, "rebirth")
+	resume()
+	enter_scene(WorldState.FINAL)
+	player.position = WorldState.seed_site()
+	_sync_camera(true)
+	_update_hud()
+	await _shot(directory, "seed_site")
 	show_inventory()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("inventory.png"))
+	await _shot(directory, "inventory")
 	resume()
 	show_pause()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("pause.png"))
+	await _shot(directory, "pause")
 	resume()
-	WorldState.winter_open = true
-	WorldState.vine_turned = true
-	WorldState.stream_diverted = true
-	player.position = Vector2(3740, 492)
-	camera.position.x = 3360
-	forest.build()
-	_update_hud()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("mother_tree.png"))
 	WorldState.won = true
-	forest.build()
+	WorldState.lineage.assign([
+		{"generation": 1, "deeds": ["撕开了春之谷的根障"], "end": "夏之森 · 跨季灵力燃尽，季芽归土。"},
+		{"generation": 2, "deeds": ["在夏之森长眠，藤幕为后来者让开了路"], "end": ""},
+		{"generation": 3, "deeds": [], "end": "秋之崖 · 季芽落入深渊，化作了森林的养分。"},
+		{"generation": 4, "deeds": ["撕开了秋之崖的枯枝", "在冬之冢长眠，冰棘为后来者让开了路"], "end": ""},
+		{"generation": 5, "deeds": ["把季核种入归种之地，唤醒了森林"], "end": ""}])
+	WorldState.generation = 5
 	show_ending()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(directory.path_join("ending.png"))
-	if "--capture-sizes" in args:
-		show_menu()
-		DisplayServer.window_set_size(Vector2i(1600, 900))
-		await get_tree().create_timer(0.3).timeout
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(directory.path_join("title_1600.png"))
-		DisplayServer.window_set_size(Vector2i(1920, 1080))
-		await get_tree().create_timer(0.3).timeout
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(directory.path_join("title_1920.png"))
+	await _shot(directory, "ending")
 	print("CAPTURE_OK " + directory)
 	get_tree().quit()
+
+func _shot(directory: String, name: String) -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(directory.path_join(name + ".png"))
 
 func show_settings() -> void:
 	presentation.show_settings()
@@ -650,7 +841,7 @@ func apply_preferences(update_window: bool = false, save: bool = true) -> void:
 		canvas.reduced_motion = reduced_motion
 	if update_window and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
-		if not fullscreen:
+		if not fullscreen and not OS.has_feature("web"):
 			DisplayServer.window_set_size([Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)][resolution_index])
 	if save and not WorldState.test_mode:
 		var config = ConfigFile.new()
@@ -661,22 +852,3 @@ func apply_preferences(update_window: bool = false, save: bool = true) -> void:
 		config.set_value("display", "reduced_motion", reduced_motion)
 		config.set_value("display", "resolution", resolution_index)
 		config.save("user://presentation.cfg")
-
-func _update_interaction_prompt() -> void:
-	effects.prompt_visible = false
-	if not hints_enabled:
-		return
-	var x = player.position.x
-	var target = -1000.0
-	if not WorldState.seed_planted:
-		target = 602
-	elif not WorldState.vine_turned and WorldState.season == 1:
-		target = 1645
-	elif not WorldState.stream_diverted and WorldState.season == 2:
-		target = 2360
-	elif not WorldState.winter_open and WorldState.season == 3:
-		target = 3290
-	if absf(x - target) < 115:
-		effects.prompt_visible = true
-		effects.prompt_position = player.position + Vector2(0, -88)
-		effects.prompt_key = "X" if using_controller else "E"

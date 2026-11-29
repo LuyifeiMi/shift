@@ -1,7 +1,7 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $workspaceRoot = Split-Path -Parent $projectRoot
-$packed = Join-Path $workspaceRoot 'dist-v0.2\Seasonling.exe'
+$packed = Join-Path $workspaceRoot 'dist-v1.0\Seasonling.exe'
 if (-not (Test-Path -LiteralPath $packed)) { $packed = Join-Path $workspaceRoot 'dist\Seasonling.exe' }
 $portableData = Join-Path $projectRoot '.local-data'
 New-Item -ItemType Directory -Path (Join-Path $portableData 'roaming'), (Join-Path $portableData 'local') -Force | Out-Null

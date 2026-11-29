@@ -9,7 +9,7 @@ var font: Font
 
 func _ready() -> void:
 	z_index = 15
-	font = ThemeDB.fallback_font
+	font = WorldState.ui_font()
 
 func burst(at: Vector2, tint: Color, count: int = 20, force: float = 100.0) -> void:
 	if reduced_motion:

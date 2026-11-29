@@ -1,2 +1,8 @@
 @echo off
-"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0seasonling\tools\run_game.ps1"
+set "SCRIPT=%~dp0seasonling\tools\run_game.ps1"
+where pwsh >nul 2>nul
+if %errorlevel%==0 (
+  pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%"
+) else (
+  powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%"
+)

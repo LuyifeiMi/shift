@@ -2,66 +2,86 @@
 
 **Seasonling — A Forest Remembers**
 
-一个使用 Godot 4 制作的 2D 横版平台解谜体验版。季芽借助季核跨越四季；当一代生命归土，它留下的种子、藤蔓、溪流与根桥，会成为下一代继续前行的道路。
+GitHub Game Off 2026（主题 SHIFT）参赛作品。使用 Godot 4 制作的 2D 横版平台游戏。
+
+四季被季障割裂。季芽可以用季核强行跃迁（Shift），赌上性命撕开季障；也可以在季障前长眠，用自己的养分为下一代开路。季芽不会继承记忆，但森林会。
 
 ![主菜单](docs/menu.png)
 
-## 运行
-
-1. 安装 Godot 4.5 或更高版本；本项目使用 Godot 4.7.2 验证。
-2. 导入 [`seasonling/project.godot`](seasonling/project.godot)。
-3. 按 **F5** 开始游戏。
-
-也可以从仓库根目录执行：
-
-```shell
-godot --path seasonling
-```
-
-Windows 安装 PowerShell 7 后，可以使用根目录的 `启动游戏.cmd` 查找本机 Godot 并启动工程。
-
 ## 玩法
 
-- 四季共用一张连续地图，换季保留角色位置并改变通路与交互能力。
-- 普通换季消耗 25 季灵，归土概率为春夏 20%、夏秋 30%、秋冬 50%、冬春 100%。
-- 归土后从春季开始，找回原处的满耐久季核；先前的生态变化继续保留。
-- 带着任意剩余季灵抵达母树祭坛，完成最后一次短按 Shift，唤醒森林。
+- 每张季节地图的尽头都有一道 **季障**：春之谷的根障、夏之森的藤幕、秋之崖的枯枝、冬之冢的冰棘。
+- 在季障前 **短按 Shift**：消耗 25 季灵跃迁。成功则季障永久敞开，你带着季核进入下一季；失败则此生结束（春夏 20%、夏秋 30%、秋冬 50%）。
+- 在季障前 **长按 Shift**：长眠于此。季障从此为后来者敞开，季核留在原地并回满季灵。
+- 冬季跃迁必然归土，冰棘只为长眠者融化，所以至少需要两代才能通关。
+- 打开四道季障，把季核带到归种之地，短按 Shift 唤醒森林。
+- 原地打转 30 秒，会有一只萤火出来引路（设置里关掉「提示」就不会出现）。
 
 | 操作 | 键鼠 | 手柄 |
 | --- | --- | --- |
 | 移动 | A / D、左右方向键 | 左摇杆、方向键 |
-| 跳跃 | 空格 | A |
-| 夏季攀藤 | W / S、上下方向键 | 左摇杆上下、方向键 |
-| 交互 | E | X |
-| 换季 | 短按 Shift 后松开 | 短按 RB 后松开 |
-| 长眠归土 | 长按 Shift 1.2 秒 | 长按 RB 1.2 秒 |
-| 季核档案 | Tab / I | Y |
+| 跳跃 | 空格（短按跳得低） | A |
+| 蹲下 | S / ↓（走进低矮通道会自动蹲下） | 左摇杆下、方向键下 |
+| 跃迁 | 短按 Shift | 短按 RB |
+| 长眠 | 长按 Shift 2.5 秒 | 长按 RB 2.5 秒 |
+| 季核与季障 | Tab / I | Y |
 | 暂停 | Esc | Start |
 | 全屏 | F11 | 设置页 |
 
 ![游戏画面](docs/gameplay.png)
 
-## 工程与验证
+## 运行
 
-工程、详细通关说明和构建脚本位于 [`seasonling/`](seasonling/)。
+- 直接游玩：运行 `dist-v1.0/Seasonling.exe`（单文件，由下方构建脚本生成），或把 `dist-web/` 用任意静态服务器打开（浏览器版）。
+- 编辑：安装 Godot 4.5 或更高版本（验证版本 4.7.2），导入 [`seasonling/project.godot`](seasonling/project.godot)，按 **F5**。
+- Windows 上可以双击根目录的 `启动游戏.cmd`。
+
+## 测试与构建
 
 ```shell
 godot --headless --path seasonling --fixed-fps 60 -- --self-test
 godot --headless --path seasonling --script res://tests/menu_save_test.gd
 ```
 
-体验版包含 65 项自动检查，另有标题设置页退出时保持旅程存档的回归检查。验证范围见 [`VALIDATION.md`](seasonling/VALIDATION.md)。
+自动测试共 99 项，用真实物理验证季障的阻挡与开启、跃迁与长眠的各个分支、低矮通道的蹲行、防卡关措施、季核掉落位置和存档迁移。
 
-Windows 便携包可以通过 PowerShell 7 构建：
+另有两个机器人：
 
-```powershell
-pwsh -File seasonling/tools/build_windows.ps1 -GodotExe "C:\Path\To\Godot.exe"
+- 探索机器人：检查每张地图有没有掉进去就出不来的地方，并生成萤火引路的路线。
+- 通关机器人：用真实操作从新开局一直玩到结局。
+
+```shell
+godot --headless --path seasonling --fixed-fps 60 -- --explore OUT.json
+python seasonling/tools/build_routes.py OUT.json
+godot --headless --path seasonling --fixed-fps 60 -- --playthrough
 ```
 
-输出位于 `dist-v0.2/`。构建产物、Godot 缓存及个人存档均不纳入版本控制。
+详见 [`VALIDATION.md`](seasonling/VALIDATION.md)。
+
+构建 Windows 发行版（需要安装 Godot 4.7.2 导出模板）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File seasonling/tools/build_windows.ps1 -GodotExe "C:\Path\To\Godot.exe"
+```
+
+输出位于 `dist-v1.0/`。
+
+构建网页版（itch.io 浏览器游玩，无线程变体，不需要特殊响应头）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File seasonling/tools/build_web.ps1 -GodotExe "C:\Path\To\Godot.exe"
+```
+
+输出 `dist-web/` 和可直接上传的 `Seasonling-web.zip`（约 26 MB）。构建产物、Godot 缓存和个人存档都不纳入版本控制。
+
+## 文档
+
+- [设计说明](seasonling/DESIGN.md)：季障规则、设计取舍、可调参数
+- [发布清单与 itch.io 文案](seasonling/RELEASE.md)
+- [素材说明](seasonling/ART_STATUS.md)
 
 ## 素材与 AI 使用
 
-程序使用 AI 辅助编写。手绘背景、角色和装饰图由 Qwen-Image 2.1 生成；季节着色、角色部件动画、交互音效和氛围底音由引擎实现。
+程序使用 AI 辅助编写。关卡分层画由画师绘制；主菜单画、角色和装饰图由 Qwen-Image 2.1 生成。季障、墓芽、季节着色、角色部件动画、交互音效和氛围底音由引擎绘制或合成。界面字体为 Noto Sans SC / Noto Serif SC 的子集（SIL OFL 1.1，见 `seasonling/assets/fonts/OFL.txt`）。
 
-素材说明见 [`ART_STATUS.md`](seasonling/ART_STATUS.md)，已用素材的生成请求见 [`prompts/`](seasonling/assets/art/v2/prompts/)。Godot 及其第三方组件声明保留在 [`third_party/godot/`](seasonling/third_party/godot/)。
+已用素材的生成请求见 [`prompts/`](seasonling/assets/art/v2/prompts/)。Godot 及其第三方组件声明保留在 [`third_party/godot/`](seasonling/third_party/godot/)。
