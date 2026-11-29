@@ -177,7 +177,7 @@ func _process(delta: float) -> void:
 		game_audio.tone("step")
 		effects.burst(player.position + Vector2(-player.facing * 6, 16), Color("bac6a0"), 2, 20)
 	if player.position.y > 740:
-		die("季芽落入深渊，化作了森林的养分。")
+		die(WorldState.t("季芽落入深渊，化作了森林的养分。"))
 		return
 	if not WorldState.has_core and forest.core_visible and WorldState.core_scene == WorldState.season and player.position.distance_to(WorldState.core_position) < 30:
 		pickup_core()
@@ -202,14 +202,14 @@ func _process(delta: float) -> void:
 		if shift_hold >= REST_HOLD:
 			shift_latched = true
 			var at_seal = forest.at_seal(player.position)
-			die("在%s前长眠，把养分交给了森林。" % forest.seal_data.get("name", "季障") if at_seal else "季芽选择在此长眠，将道路留给下一代。", at_seal)
+			die(WorldState.t("在%s前长眠，把养分交给了森林。") % WorldState.seal_name(WorldState.season) if at_seal else WorldState.t("季芽选择在此长眠，将道路留给下一代。"), at_seal)
 	if Input.is_action_just_released("shift_season"):
 		# A tap shifts. Letting go once the rest bar is showing cancels the rest instead,
 		# so backing out of a rest never fires a risky shift by surprise.
 		if not shift_latched and shift_hold > 0 and shift_hold <= REST_SHOW:
 			animate_shift()
 		elif not shift_latched and shift_hold > REST_SHOW:
-			toast("已取消长眠", "短按 Shift 跃迁；按住 2.5 秒才会长眠。", 2.5)
+			toast(WorldState.t("已取消长眠"), WorldState.t("短按 Shift 跃迁；按住 2.5 秒才会长眠。"), 2.5)
 		shift_hold = 0
 	auto_save_time += delta
 	if auto_save_time >= 8 and player.is_on_floor():
@@ -249,16 +249,16 @@ func _input(event: InputEvent) -> void:
 func _update_hud() -> void:
 	var s = WorldState.season
 	season_label.text = WorldState.SEASON_NAMES[s]
-	generation_label.text = "第 %d 代  ·  %s" % [WorldState.generation, ["萌发", "舒展", "回响", "归根", "归种"][s]]
+	generation_label.text = WorldState.t("第 %d 代  ·  %s") % [WorldState.generation, [WorldState.t("萌发"), WorldState.t("舒展"), WorldState.t("回响"), WorldState.t("归根"), WorldState.t("归种")][s]]
 	spirit_label.text = "%d" % WorldState.spirit if WorldState.has_core else "—"
 	for i in season_chips.size():
 		season_chips[i].modulate = MINT if i == s else Color("6d8579")
 	if s == WorldState.FINAL:
-		risk_label.text = "最后的跃迁  ·  不会归土"
+		risk_label.text = WorldState.t("最后的跃迁  ·  不会归土")
 		risk_label.modulate = Color.WHITE
 	else:
 		var rate = roundi(WorldState.DEATH_RISK[s] * 100)
-		risk_label.text = "%s → %s  ·  归土风险 %d%%" % [WorldState.SHORT_NAMES[s], "春" if s == 3 else WorldState.SHORT_NAMES[s + 1], rate]
+		risk_label.text = WorldState.t("%s → %s  ·  归土风险 %d%%") % [WorldState.SHORT_NAMES[s], WorldState.SHORT_NAMES[0] if s == 3 else WorldState.SHORT_NAMES[s + 1], rate]
 		risk_label.modulate = Color("e7b994") if rate >= 50 else Color.WHITE
 	objective_label.text = _objective()
 	objective_label.visible = hints_enabled
@@ -270,7 +270,7 @@ func _update_hud() -> void:
 		context_label.text = context_label.text.replace("Shift", "RB")
 	context_label.visible = hints_enabled
 	context_detail.visible = hints_enabled
-	presentation.controls_hint.text = "左摇杆  移动   A  跳跃   下  蹲下   RB  跃迁" if using_controller else "A / D  移动    空格  跳跃    S  蹲下    Shift  跃迁"
+	presentation.controls_hint.text = WorldState.t("左摇杆  移动   A  跳跃   下  蹲下   RB  跃迁") if using_controller else WorldState.t("A / D  移动    空格  跳跃    S  蹲下    Shift  跃迁")
 	presentation.controls_hint.visible = hints_enabled
 	progress_line.visible = shift_hold > REST_SHOW
 	progress_fill.size.x = 180 * clampf((shift_hold - REST_SHOW) / (REST_HOLD - REST_SHOW), 0, 1)
@@ -282,8 +282,8 @@ func _update_hud() -> void:
 		for node in group.nodes:
 			node.modulate.a = move_toward(node.modulate.a, 0.18 if hidden else 1.0, get_process_delta_time() * 4)
 	if shift_hold > REST_SHOW:
-		context_label.text = "归土长眠  ·  %d%%" % mini(100, roundi((shift_hold - REST_SHOW) / (REST_HOLD - REST_SHOW) * 100))
-		context_detail.text = "继续按住结束此生；松开则取消。季核会留在原地。"
+		context_label.text = WorldState.t("归土长眠  ·  %d%%") % mini(100, roundi((shift_hold - REST_SHOW) / (REST_HOLD - REST_SHOW) * 100))
+		context_detail.text = WorldState.t("继续按住结束此生；松开则取消。季核会留在原地。")
 		context_label.show()
 		context_detail.show()
 
@@ -304,7 +304,7 @@ func _update_guide(delta: float) -> void:
 			guide_lost += 0.2
 		if guide_lost > 15 and not guide_told and hints_enabled:
 			guide_told = true
-			toast("这里好像没有出路", "四处试试助跑跳和蹲下。实在出不去，就按住 Shift 2.5 秒长眠——下一代会从春之谷重新出发，季核也会落回能走到的地方。", 10)
+			toast(WorldState.t("这里好像没有出路"), WorldState.t("四处试试助跑跳和蹲下。实在出不去，就按住 Shift 2.5 秒长眠——下一代会从春之谷重新出发，季核也会落回能走到的地方。"), 10)
 		return
 	guide_lost = 0
 	var d = int(p[2])
@@ -319,7 +319,7 @@ func _update_guide(delta: float) -> void:
 	if not forest.guide_on and guide_stuck >= GUIDE_AFTER and hints_enabled:
 		forest.guide_on = true
 		guide_start = guide_best
-		toast("萤火来引路了", "跟着光点走。按住空格跳得更高，助跑能跳得更远；低矮的缝隙会自动蹲下。", 7)
+		toast(WorldState.t("萤火来引路了"), WorldState.t("跟着光点走。按住空格跳得更高，助跑能跳得更远；低矮的缝隙会自动蹲下。"), 7)
 	if forest.guide_on:
 		forest.guide_path = WorldState.route_path(WorldState.season, p, 10)
 
@@ -332,7 +332,7 @@ func _reset_guide() -> void:
 	forest.guide_path = PackedVector2Array()
 
 func _seal_name(index: int) -> String:
-	return WorldState.SEASON_NAMES[index] + "的" + str(WorldState.seal(index).get("name", "季障"))
+	return WorldState.t("%s的%s") % [WorldState.SEASON_NAMES[index], WorldState.seal_name(index)]
 
 func _objective() -> String:
 	var s = WorldState.season
@@ -341,60 +341,61 @@ func _objective() -> String:
 	if not WorldState.has_core:
 		if WorldState.core_scene == s:
 			var dx = WorldState.core_position.x - player.position.x
-			return "找到青色季核  ·  %s %d 米" % ["→" if dx > 0 else "←", int(absf(dx) / 20)]
+			return WorldState.t("找到青色季核  ·  %s %d 米") % ["→" if dx > 0 else "←", int(absf(dx) / 20)]
 		if WorldState.core_scene > s:
 			if closed:
-				return "季核在前方的%s，但%s还封着。没有季核无法跃迁——在它面前长眠，为下一代开路。" % [WorldState.SEASON_NAMES[WorldState.core_scene], _seal_name(s)]
-			return "季核在%s，一路向右前进。" % WorldState.SEASON_NAMES[WorldState.core_scene]
-		return "季核留在了身后的%s。" % WorldState.SEASON_NAMES[WorldState.core_scene]
+				return WorldState.t("季核在前方的%s，但%s还封着。没有季核无法跃迁——在它面前长眠，为下一代开路。") % [WorldState.SEASON_NAMES[WorldState.core_scene], _seal_name(s)]
+			return WorldState.t("季核在%s，一路向右前进。") % WorldState.SEASON_NAMES[WorldState.core_scene]
+		return WorldState.t("季核留在了身后的%s。") % WorldState.SEASON_NAMES[WorldState.core_scene]
 	if s == WorldState.FINAL:
-		return "走到种子放置地，短按 Shift 完成最后的跃迁。"
+		return WorldState.t("走到种子放置地，短按 Shift 完成最后的跃迁。")
 	if closed and s == 3:
-		return "冰棘只为长眠者融化。走到冰棘前（→ %d 米），长按 Shift。" % meters
+		return WorldState.t("冰棘只为长眠者融化。走到冰棘前（→ %d 米），长按 Shift。") % meters
 	if closed:
-		return "前往%s（→ %d 米）。在它面前跃迁，或长眠。" % [_seal_name(s), meters]
+		return WorldState.t("前往%s（→ %d 米）。在它面前跃迁，或长眠。") % [_seal_name(s), meters]
 	if s == 3:
-		return "冰棘已融化。向右走出冬之冢，前往归种之地。"
-	return "季障已经打开。向右走到尽头，进入下一季。"
+		return WorldState.t("冰棘已融化。向右走出冬之冢，前往归种之地。")
+	return WorldState.t("季障已经打开。向右走到尽头，进入下一季。")
 
 func _context() -> Array[String]:
 	var s = WorldState.season
 	if forest.at_seed_site(player.position):
 		if WorldState.has_core:
-			return ["短按 Shift · 将季核种入大地", "最后一次跃迁不会随机归土；只需季核仍有季灵。"]
-		return ["种子放置地 · 需要季核", "季核还没带到这里。"]
+			return [WorldState.t("短按 Shift · 将季核种入大地"), WorldState.t("最后一次跃迁不会随机归土；只需季核仍有季灵。")]
+		return [WorldState.t("种子放置地 · 需要季核"), WorldState.t("季核还没带到这里。")]
 	if player.low_passage_ahead() and not player.crouching:
-		return ["低矮通道 · 走进去会自动蹲下", "也可以按住 S / ↓ 主动蹲下。"]
+		return [WorldState.t("低矮通道 · 走进去会自动蹲下"), WorldState.t("也可以按住 S / ↓ 主动蹲下。")]
 	if forest.at_seal(player.position):
-		var seal_name = str(forest.seal_data.get("name", "季障"))
+		var seal_name = WorldState.seal_name(WorldState.season)
 		if s == 3:
-			return ["长按 Shift · 在冰棘前长眠", "冬季跃迁必然归土，燃尽的身体也融不开冰棘。只有长眠，能让它为后来者融化。"]
+			return [WorldState.t("长按 Shift · 在冰棘前长眠"), WorldState.t("冬季跃迁必然归土，燃尽的身体也融不开冰棘。只有长眠，能让它为后来者融化。")]
 		if not WorldState.has_core:
-			return ["长按 Shift · 长眠于此", "没有季核无法跃迁。你的养分会让%s为下一代让开道路。" % seal_name]
+			return [WorldState.t("长按 Shift · 长眠于此"), WorldState.t("没有季核无法跃迁。你的养分会让%s为下一代让开道路。") % seal_name]
 		if WorldState.spirit < WorldState.SHIFT_COST:
-			return ["季灵不足 · 长按 Shift 长眠于此", "%s会为后来者打开；季核留在这里，以满季灵等待下一代。" % seal_name]
-		return ["短按 Shift 跃迁 · 撕开%s  ·  归土风险 %d%%" % [seal_name, roundi(WorldState.DEATH_RISK[s] * 100)], "成功：季障永久敞开，你带着季核前往%s。失败：此生结束，季障仍在。\n长按 Shift：确定长眠于此，%s为后来者让路。" % [WorldState.SEASON_NAMES[s + 1], seal_name]]
+			return [WorldState.t("季灵不足 · 长按 Shift 长眠于此"), WorldState.t("%s会为后来者打开；季核留在这里，以满季灵等待下一代。") % seal_name]
+		return [WorldState.t("短按 Shift 跃迁 · 撕开%s  ·  归土风险 %d%%") % [seal_name, roundi(WorldState.DEATH_RISK[s] * 100)], WorldState.t("成功：季障永久敞开，你带着季核前往%s。失败：此生结束，季障仍在。\n长按 Shift：确定长眠于此，%s为后来者让路。") % [WorldState.SEASON_NAMES[s + 1], seal_name]]
 	if not WorldState.has_core:
-		return ["寻找青色季核 · 触碰即可拾取", "没有季核时无法跃迁，只能步行。"]
+		return [WorldState.t("寻找青色季核 · 触碰即可拾取"), WorldState.t("没有季核时无法跃迁，只能步行。")]
 	if s == WorldState.FINAL:
-		return ["向右寻找发光的土壤  →", "那里就是种子放置地。"]
+		return [WorldState.t("向右寻找发光的土壤  →"), WorldState.t("那里就是种子放置地。")]
 	if WorldState.spirit < WorldState.SHIFT_COST:
-		return ["季灵不足 · 长按 Shift 2.5 秒长眠", "季核会留在原地，季灵回满后等待下一代。"]
+		return [WorldState.t("季灵不足 · 长按 Shift 2.5 秒长眠"), WorldState.t("季核会留在原地，季灵回满后等待下一代。")]
 	if forest.seal_closed():
-		return ["向右前进  →", "季障前的跃迁会把它永久撕开；在别处跃迁，季障仍会挡住后来者。"]
-	return ["向右前进  →", "走到尽头进入下一季。"]
+		return [WorldState.t("向右前进  →"), WorldState.t("季障前的跃迁会把它永久撕开；在别处跃迁，季障仍会挡住后来者。")]
+	return [WorldState.t("向右前进  →"), WorldState.t("走到尽头进入下一季。")]
 
 func pickup_core() -> void:
 	game_audio.tone("pickup")
 	effects.burst(player.position, MINT, 30, 120)
 	WorldState.has_core = true
 	WorldState.spirit = 100
-	WorldState.log_echo("在%s拾起季核，季灵重新充满。" % WorldState.SEASON_NAMES[WorldState.season])
+	WorldState.log_echo(WorldState.t("在%s拾起季核，季灵重新充满。") % WorldState.SEASON_NAMES[WorldState.season])
 	WorldState.save_game(player.position)
-	toast("已拾取季核 · 季灵 100", "束手无策时，短按 Shift 跃迁到下一季。每次消耗 25 季灵，并有归土风险；Tab 查看详情。", 8)
+	toast(WorldState.t("已拾取季核 · 季灵 100"), WorldState.t("束手无策时，短按 Shift 跃迁到下一季。每次消耗 %d 季灵，并有归土风险；Tab 查看详情。") % WorldState.SHIFT_COST, 8)
 
 func enter_scene(index: int) -> void:
 	WorldState.season = index
+	game_audio.play_track(WorldState.SCENE_KEYS[index])
 	forest.build()
 	player.max_x = forest.width
 	player.position = WorldState.spawn(index)
@@ -412,32 +413,32 @@ func _sync_camera(snap: bool) -> void:
 
 func perform_shift(roll: float = -1.0) -> String:
 	if not WorldState.has_core:
-		toast("尚未持有季核", "先找到青色的季核。")
+		toast(WorldState.t("尚未持有季核"), WorldState.t("先找到青色的季核。"))
 		return "no_core"
 	if WorldState.season == WorldState.FINAL:
 		if not forest.at_seed_site(player.position):
-			toast("还没到种子放置地", "向右寻找发光的土壤，再短按 Shift。")
+			toast(WorldState.t("还没到种子放置地"), WorldState.t("向右寻找发光的土壤，再短按 Shift。"))
 			return "far"
 		if WorldState.spirit <= 0:
-			toast("季核已经黯淡", "季灵耗尽了。长按 Shift 长眠，让下一代带着满季灵的季核回来。")
+			toast(WorldState.t("季核已经黯淡"), WorldState.t("季灵耗尽了。长按 Shift 长眠，让下一代带着满季灵的季核回来。"))
 			return "empty"
 		WorldState.won = true
 		WorldState.spirit = 0
-		WorldState.add_deed("把季核种入归种之地，唤醒了森林")
-		WorldState.lineage.append({"generation": WorldState.generation, "deeds": WorldState.deeds.duplicate(), "end": "归种之地 · 四季重新流动。"})
+		WorldState.add_deed(WorldState.t("把季核种入归种之地，唤醒了森林"))
+		WorldState.lineage.append({"generation": WorldState.generation, "deeds": WorldState.deeds.duplicate(), "end": WorldState.t("归种之地 · 四季重新流动。")})
 		WorldState.deeds.clear()
-		WorldState.log_echo("将季核种入归种之地，四季重新开始流动。")
+		WorldState.log_echo(WorldState.t("将季核种入归种之地，四季重新开始流动。"))
 		WorldState.save_game(player.position)
 		forest.queue_redraw()
 		return "win"
 	if WorldState.spirit < WorldState.SHIFT_COST:
-		toast("季灵不足，无法跃迁", "长按 Shift 2.5 秒长眠。季核将留在这里，以满季灵等待下一代。")
+		toast(WorldState.t("季灵不足，无法跃迁"), WorldState.t("长按 Shift 2.5 秒长眠。季核将留在这里，以满季灵等待下一代。"))
 		return "empty"
 	WorldState.spirit -= WorldState.SHIFT_COST
 	WorldState.shifts += 1
 	var sample = randf() if roll < 0 else roll
 	if sample < WorldState.DEATH_RISK[WorldState.season]:
-		die("跨季灵力燃尽，季芽归土。")
+		die(WorldState.t("跨季灵力燃尽，季芽归土。"))
 		return "death"
 	game_audio.tone("shift")
 	effects.burst(player.position, MINT, 55, 180)
@@ -447,17 +448,17 @@ func perform_shift(roll: float = -1.0) -> String:
 	if tore:
 		WorldState.open_seal(from, "shift")
 		WorldState.seals_open[str(from)].seen = true
-		WorldState.add_deed("撕开了" + _seal_name(from))
-		WorldState.log_echo("跃迁撕开了%s。" % _seal_name(from))
+		WorldState.add_deed(WorldState.t("撕开了%s") % _seal_name(from))
+		WorldState.log_echo(WorldState.t("跃迁撕开了%s。") % _seal_name(from))
 	else:
-		WorldState.log_echo("从%s跃迁到%s。" % [WorldState.SEASON_NAMES[from], WorldState.SEASON_NAMES[from + 1]])
+		WorldState.log_echo(WorldState.t("从%s跃迁到%s。") % [WorldState.SEASON_NAMES[from], WorldState.SEASON_NAMES[from + 1]])
 	enter_scene(from + 1)
 	if tore:
-		toast("撕开了%s · 抵达%s" % [WorldState.seal(from).get("name", "季障"), WorldState.SEASON_NAMES[WorldState.season]], "那道季障会为后来的季芽一直敞开。", 6)
+		toast(WorldState.t("撕开了%s · 抵达%s") % [WorldState.seal_name(from), WorldState.SEASON_NAMES[WorldState.season]], WorldState.t("那道季障会为后来的季芽一直敞开。"), 6)
 	elif not WorldState.is_seal_open(from):
-		toast("已抵达 " + WorldState.SEASON_NAMES[WorldState.season], "你越过了%s，但它仍然封着——后来者还得打开它。" % _seal_name(from), 6)
+		toast(WorldState.t("已抵达 %s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("你越过了%s，但它仍然封着——后来者还得打开它。") % _seal_name(from), 6)
 	else:
-		toast("已抵达 " + WorldState.SEASON_NAMES[WorldState.season], "从这一季的入口重新出发。", 5)
+		toast(WorldState.t("已抵达 %s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("从这一季的入口重新出发。"), 5)
 	return "shift"
 
 func animate_shift() -> void:
@@ -485,8 +486,8 @@ func walk_to_next_scene() -> void:
 	tween.tween_property(fade, "modulate:a", 1.0, 0.35)
 	await tween.finished
 	enter_scene(WorldState.season + 1)
-	WorldState.log_echo("步行抵达%s。" % WorldState.SEASON_NAMES[WorldState.season])
-	toast("抵达 " + WorldState.SEASON_NAMES[WorldState.season], "步行穿过季节不消耗季灵。", 4)
+	WorldState.log_echo(WorldState.t("步行抵达%s。") % WorldState.SEASON_NAMES[WorldState.season])
+	toast(WorldState.t("抵达 %s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("步行穿过季节不消耗季灵。"), 4)
 	var out = create_tween()
 	out.tween_property(fade, "modulate:a", 0.0, 0.45)
 	await out.finished
@@ -505,10 +506,11 @@ func die(reason: String, at_seal: bool = false) -> void:
 			season_tween.kill()
 		season_card.hide()
 		presentation.show_rebirth(summary)
+		game_audio.set_duck(0.4)
 		rebirth_ready_time = Time.get_ticks_msec() / 1000.0 + 1.1
 	else:
 		var where = WorldState.SEASON_NAMES[WorldState.core_scene]
-		toast("归土之后 · 第 %d 代苏醒" % WorldState.generation, "季核留在%s，季灵已回满。森林记得前代走过的路。" % where, 8)
+		toast(WorldState.t("归土之后 · 第 %d 代苏醒") % WorldState.generation, WorldState.t("季核留在%s，季灵已回满。森林记得前代走过的路。") % where, 8)
 
 ## The first time a later generation sees a seal an ancestor opened, say who opened it.
 func _check_seal_reveal() -> void:
@@ -520,11 +522,11 @@ func _check_seal_reveal() -> void:
 		return
 	info.seen = true
 	game_audio.tone("pickup")
-	var seal_name = str(forest.seal_data.get("name", "季障"))
+	var seal_name = WorldState.seal_name(WorldState.season)
 	if info.how == "rest":
-		toast("第 %d 代在这里长眠" % int(info.generation), "%s吸收了它的养分，为你让开了路。" % seal_name, 7)
+		toast(WorldState.t("第 %d 代在这里长眠") % int(info.generation), WorldState.t("%s吸收了它的养分，为你让开了路。") % seal_name, 7)
 	else:
-		toast("第 %d 代曾在这里撕开季节" % int(info.generation), "%s从那以后一直敞开着。" % seal_name, 7)
+		toast(WorldState.t("第 %d 代曾在这里撕开季节") % int(info.generation), WorldState.t("%s从那以后一直敞开着。") % seal_name, 7)
 	var span = forest.seal_data.spans[forest.seal_data.spans.size() - 1]
 	effects.burst(Vector2(float(forest.seal_data.x), float(span[1]) - 10), Color(str(forest.seal_data.get("glow", "ffffff"))), 40, 130)
 
@@ -533,7 +535,7 @@ func show_season_card() -> void:
 		return
 	var s = WorldState.season
 	season_card_title.text = WorldState.SEASON_NAMES[s]
-	season_card_sub.text = WorldState.SEASON_EN[s] + "   ·   第 %d 代" % WorldState.generation
+	season_card_sub.text = WorldState.SEASON_EN[s] + WorldState.t("   ·   第 %d 代") % WorldState.generation
 	season_card.modulate.a = 0
 	season_card.show()
 	if season_tween:
@@ -569,11 +571,13 @@ func start_game(fresh: bool = false) -> void:
 	if WorldState.won:
 		show_ending()
 	elif fresh:
-		toast("最后的灵种 · 第一代", "穿过四季，把季核带到归种之地。每一季都有一道季障；先在春之谷里找到青色的季核。", 8)
+		toast(WorldState.t("最后的灵种 · 第一代"), WorldState.t("穿过四季，把季核带到归种之地。每一季都有一道季障；先在春之谷里找到青色的季核。"), 8)
 	show_season_card()
 
 func resume() -> void:
 	var from_rebirth = state == "rebirth"
+	game_audio.set_duck(1.0)
+	game_audio.play_track(WorldState.SCENE_KEYS[WorldState.season])
 	_clear_modal()
 	state = "play"
 	shift_hold = 0
@@ -587,6 +591,8 @@ func show_menu() -> void:
 	if journey_started:
 		WorldState.save_game(player.position)
 	journey_started = false
+	game_audio.set_duck(1.0)
+	game_audio.play_track("menu")
 	presentation.show_menu()
 
 func show_new_game_confirmation() -> void:
@@ -596,12 +602,15 @@ func show_help() -> void:
 	presentation.show_help()
 
 func show_pause() -> void:
+	game_audio.set_duck(0.6)
 	presentation.show_pause()
 
 func show_inventory() -> void:
 	presentation.show_inventory()
 
 func show_ending() -> void:
+	game_audio.set_duck(1.0)
+	game_audio.play_track("ending")
 	presentation.show_ending()
 
 func _begin_modal(opacity: float = 0.83) -> void:
@@ -699,6 +708,10 @@ func _capture() -> void:
 	var args = OS.get_cmdline_user_args()
 	var directory = args[args.find("--capture") + 1]
 	DirAccess.make_dir_recursive_absolute(directory)
+	if "--zh" in args:
+		set_language("zh")
+		show_menu()
+		await get_tree().process_frame
 	await _shot(directory, "title")
 	show_help()
 	await _shot(directory, "help")
@@ -737,6 +750,8 @@ func _capture() -> void:
 		player.facing = 1
 		_sync_camera(true)
 		camera.position.x = clampf(seal_x - 200, 640, forest.width - 640)
+		WorldState.has_core = true
+		WorldState.spirit = 100
 		_update_hud()
 		toast_time = 0
 		toast_panel.hide()
@@ -772,7 +787,7 @@ func _capture() -> void:
 	_sync_camera(true)
 	forest.guide_clock = 1.3
 	await _shot(directory, "firefly_guide")
-	presentation.show_rebirth({"generation": 2, "season": 1, "reason": "在藤幕前长眠，把养分交给了森林。", "opened": true, "carried": true, "core_scene": 1})
+	presentation.show_rebirth({"generation": 2, "season": 1, "reason": WorldState.t("在藤幕前长眠，把养分交给了森林。"), "opened": true, "carried": true, "core_scene": 1})
 	await _shot(directory, "rebirth")
 	resume()
 	enter_scene(WorldState.FINAL)
@@ -788,11 +803,11 @@ func _capture() -> void:
 	resume()
 	WorldState.won = true
 	WorldState.lineage.assign([
-		{"generation": 1, "deeds": ["撕开了春之谷的根障"], "end": "夏之森 · 跨季灵力燃尽，季芽归土。"},
-		{"generation": 2, "deeds": ["在夏之森长眠，藤幕为后来者让开了路"], "end": ""},
-		{"generation": 3, "deeds": [], "end": "秋之崖 · 季芽落入深渊，化作了森林的养分。"},
-		{"generation": 4, "deeds": ["撕开了秋之崖的枯枝", "在冬之冢长眠，冰棘为后来者让开了路"], "end": ""},
-		{"generation": 5, "deeds": ["把季核种入归种之地，唤醒了森林"], "end": ""}])
+		{"generation": 1, "deeds": [WorldState.t("撕开了春之谷的根障")], "end": WorldState.t("夏之森 · 跨季灵力燃尽，季芽归土。")},
+		{"generation": 2, "deeds": [WorldState.t("在夏之森长眠，藤幕为后来者让开了路")], "end": ""},
+		{"generation": 3, "deeds": [], "end": WorldState.t("秋之崖 · 季芽落入深渊，化作了森林的养分。")},
+		{"generation": 4, "deeds": [WorldState.t("撕开了秋之崖的枯枝"), WorldState.t("在冬之冢长眠，冰棘为后来者让开了路")], "end": ""},
+		{"generation": 5, "deeds": [WorldState.t("把季核种入归种之地，唤醒了森林")], "end": ""}])
 	WorldState.generation = 5
 	show_ending()
 	await _shot(directory, "ending")
@@ -803,6 +818,21 @@ func _shot(directory: String, name: String) -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(directory.path_join(name + ".png"))
+
+## Switch language and rebuild every piece of text on screen, staying in the settings page.
+func set_language(code: String) -> void:
+	WorldState.set_language(code)
+	apply_preferences()
+	var back = presentation.settings_return
+	hud.queue_free()
+	season_chips.clear()
+	hud_fade_groups.clear()
+	presentation.build_hud()
+	hud.hide()
+	ui.move_child(fade, -1)
+	forest.queue_redraw()
+	presentation.show_settings()
+	presentation.settings_return = back
 
 func show_settings() -> void:
 	presentation.show_settings()
@@ -829,6 +859,7 @@ func load_preferences() -> void:
 			hints_enabled = bool(config.get_value("display", "hints", true))
 			reduced_motion = bool(config.get_value("display", "reduced_motion", false))
 			resolution_index = clampi(int(config.get_value("display", "resolution", 0)), 0, 2)
+			WorldState.set_language(str(config.get_value("display", "language", "en")))
 	apply_preferences(true, false)
 
 func apply_preferences(update_window: bool = false, save: bool = true) -> void:
@@ -851,4 +882,5 @@ func apply_preferences(update_window: bool = false, save: bool = true) -> void:
 		config.set_value("display", "hints", hints_enabled)
 		config.set_value("display", "reduced_motion", reduced_motion)
 		config.set_value("display", "resolution", resolution_index)
+		config.set_value("display", "language", WorldState.lang)
 		config.save("user://presentation.cfg")

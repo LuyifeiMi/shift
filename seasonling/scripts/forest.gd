@@ -181,7 +181,7 @@ func _draw_echo(at: Vector2, gen: int) -> void:
 	_leaf(at + Vector2(-1 + sway, -14), at + Vector2(7 + sway, -20), tint)
 	_leaf(at + Vector2(-1 + sway, -11), at + Vector2(-8 + sway, -15), Color("8fb589"))
 	if gen > 0:
-		var text = "第%d代" % gen
+		var text = WorldState.t("第%d代") % gen
 		draw_string_outline(font, at + Vector2(-16, -26), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color(0.03, 0.08, 0.07, 0.55))
 		draw_string(font, at + Vector2(-16, -26), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.93, 0.82, 0.75))
 
@@ -338,8 +338,8 @@ func _draw_seed_site(at: Vector2) -> void:
 		draw_line(ground, ground + Vector2(0, -40), Color("87ae7e"), 3, true)
 		_leaf(ground + Vector2(0, -26), ground + Vector2(-20, -40), Color("a7bb88"))
 		_leaf(ground + Vector2(0, -34), ground + Vector2(20, -50), Color("8daa79"))
-	draw_string_outline(font, at + Vector2(-34, -54), "种子放置地", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Color(0.03, 0.1, 0.08, 0.8))
-	draw_string(font, at + Vector2(-34, -54), "种子放置地", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(glow, 0.95))
+	draw_string_outline(font, at + Vector2(-34, -54), WorldState.t("种子放置地"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Color(0.03, 0.1, 0.08, 0.8))
+	draw_string(font, at + Vector2(-34, -54), WorldState.t("种子放置地"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(glow, 0.95))
 
 func _draw_core(at: Vector2) -> void:
 	var p = at + Vector2(0, sin(phase * 3) * 4)

@@ -6,12 +6,13 @@
 
 - [ ] 提交并推送 1.0 的全部改动到公开 GitHub 仓库 `LuyifeiMi/shift`。
 - [ ] 在仓库根目录添加开源许可文件（规则不限许可种类，由团队决定；代码常用 MIT，美术可另行声明）。
-- [ ] 运行 `tools/build_windows.ps1`，把 `dist-v1.0/`（`Seasonling.exe` 和 `licenses/`）打成 zip 上传到 itch.io，平台勾选 Windows。2026-11-29 已重新生成 `Seasonling-windows.zip`（约 53 MB）。
-- [ ] 运行 `tools/build_web.ps1`，上传 `Seasonling-web.zip`，勾选「This file will be played in the browser」，视口 1280×720，打开「Fullscreen button」。不需要开启 SharedArrayBuffer。2026-11-29 已重新生成（约 26 MB）。
+- [ ] 运行 `tools/build_windows.ps1`，把 `dist-v1.0/`（`Seasonling.exe` 和 `licenses/`）打成 zip 上传到 itch.io，平台勾选 Windows。2026-11-29 已重新生成 `Seasonling-windows.zip`（约 68 MB，含音乐）。
+- [ ] 运行 `tools/build_web.ps1`，上传 `Seasonling-web.zip`，勾选「This file will be played in the browser」，视口 1280×720，打开「Fullscreen button」。不需要开启 SharedArrayBuffer。2026-11-29 已重新生成（约 41 MB，含音乐）。
 - [ ] 修改地图或 `design.json` 的 `ramps` 后，重新跑探索机器人并运行 `tools/build_routes.py`，否则萤火路线和季核掉落点会过时。
+- [ ] 修改中文文字后运行 `python tools/i18n_extract.py`，确认 `assets/i18n/en.json` 没有漏翻。
 - [ ] 修改游戏中的中文文字后，先运行 `python tools/subset_fonts.py` 重新裁剪字体，否则网页版会缺字。
 - [ ] 至少一人在真实时间里完整通关一次，记录用时与代数。
-- [ ] itch.io 页面：封面 630×500、3–5 张截图（`--capture` 生成）、下方文案、GitHub 仓库链接、AI 使用说明。
+- [ ] itch.io 页面：封面、5 张截图和完整的英文页面文案都已在仓库根目录 [`itch/`](../itch/page.md)（`cover.png`、`screenshots/`、`page.md`），照着 `page.md` 填写即可。重新生成：`--capture` 截图后运行 `python tools/make_itch_assets.py 截图目录`。
 - [ ] 在 Game Off 2026 活动页提交。
 
 ## itch.io 文案
@@ -42,7 +43,7 @@ You are a Seasonling, one of the last seeds of a sleeping Mother Tree. At the en
 
 Seasonlings remember nothing. The forest remembers everything. Open all four seals and carry the core home.
 
-*Interface language: Simplified Chinese.*
+*Interface languages: English (default) and Simplified Chinese.*
 
 ### 操作 / Controls
 
@@ -52,5 +53,5 @@ A/D move · Space jump · S crouch (automatic in low tunnels) · Tap Shift shift
 
 - 程序使用 AI 辅助编写。Code was written with AI assistance.
 - 主菜单画、角色和装饰图由 Qwen-Image 2.1 生成；关卡分层画由团队画师绘制。Title art, character and decoration images were generated with Qwen-Image 2.1; the level paintings were drawn by our artist.
-- 音效与氛围音由引擎实时合成。Sound is synthesized in-engine.
+- 音效由引擎实时合成；背景音乐为人类创作的 CC BY 4.0 作品（Scott Buckley、Kevin MacLeod），见 `assets/music/CREDITS.txt`。Sound effects are synthesized in-engine; the music is human-made, CC BY 4.0 (Scott Buckley, Kevin MacLeod).
 - 字体 Noto Sans SC / Noto Serif SC（SIL OFL 1.1）。Fonts: Noto Sans SC / Noto Serif SC (SIL OFL 1.1).

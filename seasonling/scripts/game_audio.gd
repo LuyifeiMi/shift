@@ -1,31 +1,74 @@
 extends Node
-## Music is a local generated asset; the short interface tones are synthesized in-engine.
+## Music: CC-BY 4.0 tracks in assets/music (credits in assets/music/CREDITS.txt), one per map,
+## crossfaded on map changes. Short interface tones are synthesized in-engine.
 
-var music: AudioStreamPlayer
+const TRACKS = {
+	"menu": "hymn", "spring": "windswept", "summer": "meditation", "autumn": "heartbreaking",
+	"winter": "snowfall", "final": "hiraeth", "ending": "hymn",
+}
+const FADE = 2.5
+
+var music: AudioStreamPlayer          # the player currently fading in / playing
+var _other: AudioStreamPlayer         # the one fading out
 var master = 0.8
 var music_level = 0.45
 var enabled = true
 var streams: Dictionary = {}
+var current = ""
+var duck = 1.0                        # 1 = full, lower while a screen like the rebirth card is up
+var _mix = 1.0                        # crossfade position of `music` (0..1)
+var _cache = {}
 
 func _ready() -> void:
 	music = AudioStreamPlayer.new()
+	_other = AudioStreamPlayer.new()
 	add_child(music)
-	var path = "res://assets/audio/forest_music.ogg"
-	if ResourceLoader.exists(path):
-		music.stream = load(path)
-		music.finished.connect(func(): music.play())
-		music.play()
-	elif not WorldState.test_mode:
-		# A quiet procedural bed keeps audio controls useful when the optional music
-		# download is unavailable; this is engine synthesis, not a claimed AI track.
+	add_child(_other)
+	if not ResourceLoader.exists("res://assets/music/hymn.ogg") and not WorldState.test_mode:
+		# Fallback bed if the music files are missing.
 		music.stream = _make_ambience()
 		music.play()
 	apply_levels()
 
+## Crossfade to the track for a mood key in TRACKS ("menu", "spring", ...).
+func play_track(key: String) -> void:
+	var file = TRACKS.get(key, "")
+	if file == "" or file == current or WorldState.test_mode:
+		return
+	var path = "res://assets/music/%s.ogg" % file
+	if not ResourceLoader.exists(path):
+		return
+	if not _cache.has(file):
+		var stream = load(path)
+		stream.loop = true
+		_cache[file] = stream
+	current = file
+	var swap = _other
+	_other = music
+	music = swap
+	music.stream = _cache[file]
+	music.play()
+	_mix = 0.0
+
+func set_duck(value: float) -> void:
+	duck = value
+
+func _process(delta: float) -> void:
+	if _mix < 1.0:
+		_mix = minf(1.0, _mix + delta / FADE)
+		if _mix >= 1.0 and _other.playing:
+			_other.stop()
+	apply_levels()
+
 func apply_levels() -> void:
-	if music:
-		music.volume_db = linear_to_db(maxf(0.001, master * music_level * 0.65))
-		music.stream_paused = not enabled or master <= 0 or music_level <= 0
+	if not music:
+		return
+	var level = master * music_level * 0.8 * duck
+	music.volume_db = linear_to_db(maxf(0.0001, level * _mix))
+	_other.volume_db = linear_to_db(maxf(0.0001, level * (1.0 - _mix)))
+	var paused = not enabled or master <= 0 or music_level <= 0
+	music.stream_paused = paused
+	_other.stream_paused = paused
 
 func shutdown() -> void:
 	for child in get_children():

@@ -11,7 +11,7 @@ GitHub Game Off 2026（主题 SHIFT）参赛作品。使用 Godot 4 制作的 2D
 ## 玩法
 
 - 每张季节地图的尽头都有一道 **季障**：春之谷的根障、夏之森的藤幕、秋之崖的枯枝、冬之冢的冰棘。
-- 在季障前 **短按 Shift**：消耗 25 季灵跃迁。成功则季障永久敞开，你带着季核进入下一季；失败则此生结束（春夏 20%、夏秋 30%、秋冬 50%）。
+- 在季障前 **短按 Shift**：消耗 34 季灵跃迁（一代最多跃迁两次）。成功则季障永久敞开，你带着季核进入下一季；失败则此生结束（春夏 20%、夏秋 30%、秋冬 50%）。
 - 在季障前 **长按 Shift**：长眠于此。季障从此为后来者敞开，季核留在原地并回满季灵。
 - 冬季跃迁必然归土，冰棘只为长眠者融化，所以至少需要两代才能通关。
 - 打开四道季障，把季核带到归种之地，短按 Shift 唤醒森林。
@@ -43,7 +43,7 @@ godot --headless --path seasonling --fixed-fps 60 -- --self-test
 godot --headless --path seasonling --script res://tests/menu_save_test.gd
 ```
 
-自动测试共 99 项，用真实物理验证季障的阻挡与开启、跃迁与长眠的各个分支、低矮通道的蹲行、防卡关措施、季核掉落位置和存档迁移。
+自动测试共 104 项，用真实物理验证季障的阻挡与开启、跃迁与长眠的各个分支、低矮通道的蹲行、防卡关措施、季核掉落位置和存档迁移。
 
 另有两个机器人：
 
@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File seasonling/tools/build_windows.ps1 -God
 powershell -ExecutionPolicy Bypass -File seasonling/tools/build_web.ps1 -GodotExe "C:\Path\To\Godot.exe"
 ```
 
-输出 `dist-web/` 和可直接上传的 `Seasonling-web.zip`（约 26 MB）。构建产物、Godot 缓存和个人存档都不纳入版本控制。
+输出 `dist-web/` 和可直接上传的 `Seasonling-web.zip`（约 41 MB）。构建产物、Godot 缓存和个人存档都不纳入版本控制。
 
 ## 文档
 
@@ -82,6 +82,10 @@ powershell -ExecutionPolicy Bypass -File seasonling/tools/build_web.ps1 -GodotEx
 
 ## 素材与 AI 使用
 
-程序使用 AI 辅助编写。关卡分层画由画师绘制；主菜单画、角色和装饰图由 Qwen-Image 2.1 生成。季障、墓芽、季节着色、角色部件动画、交互音效和氛围底音由引擎绘制或合成。界面字体为 Noto Sans SC / Noto Serif SC 的子集（SIL OFL 1.1，见 `seasonling/assets/fonts/OFL.txt`）。
+游戏默认英文，可在「设置 → Language · 语言」切换为简体中文（英文文本见 `seasonling/assets/i18n/en.json`，修改中文文字后运行 `python seasonling/tools/i18n_extract.py` 检查漏翻）。
+
+背景音乐来自 Scott Buckley 与 Kevin MacLeod（incompetech.com），均为 CC BY 4.0，完整署名见 [`assets/music/CREDITS.txt`](seasonling/assets/music/CREDITS.txt)。itch.io 页面素材与文案在 [`itch/`](itch/)。
+
+程序使用 AI 辅助编写。关卡分层画由画师绘制；主菜单画、角色和装饰图由 Qwen-Image 2.1 生成。季障、墓芽、季节着色、角色部件动画、交互音效由引擎绘制或合成。界面字体为 Noto Sans SC / Noto Serif SC 的子集（SIL OFL 1.1，见 `seasonling/assets/fonts/OFL.txt`）。
 
 已用素材的生成请求见 [`prompts/`](seasonling/assets/art/v2/prompts/)。Godot 及其第三方组件声明保留在 [`third_party/godot/`](seasonling/third_party/godot/)。

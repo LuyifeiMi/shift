@@ -6,12 +6,18 @@ extends Node
 const SAVE_PATH = "user://forest_v2.json"
 const SAVE_VERSION = 3
 const SCENE_KEYS = ["spring", "summer", "autumn", "winter", "final"]
-const SEASON_NAMES = ["春之谷", "夏之森", "秋之崖", "冬之冢", "归种之地"]
+const SEASON_NAMES_ZH = ["春之谷", "夏之森", "秋之崖", "冬之冢", "归种之地"]
+const SHORT_NAMES_ZH = ["春", "夏", "秋", "冬", "终"]
 const SEASON_EN = ["SPRING", "SUMMER", "AUTUMN", "WINTER", "HOMECOMING"]
-const SHORT_NAMES = ["春", "夏", "秋", "冬", "终"]
+const LANGUAGES = ["en", "zh"]
+## Display names follow the language (set_language). English is the default.
+var SEASON_NAMES: Array = []
+var SHORT_NAMES: Array = []
+var lang = "en"
+var _en = {}
 # Risk of dying when shifting out of each map. Winter -> spring always ends this life.
 const DEATH_RISK = [0.20, 0.30, 0.50, 1.0, 0.0]
-const SHIFT_COST = 25
+const SHIFT_COST = 34
 const FINAL = 4
 
 var season = 0
@@ -54,6 +60,30 @@ func ui_font(serif: bool = false) -> Font:
 			font.fallbacks = [system]
 		_fonts[key] = font
 	return _fonts[key]
+
+## English text is looked up by the exact Chinese source string (assets/i18n/en.json),
+## so the Chinese stays readable in the code. Missing entries fall back to Chinese.
+func t(text: String) -> String:
+	if lang == "zh":
+		return text
+	if _en.is_empty():
+		var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/i18n/en.json"))
+		_en = data if data is Dictionary else {"": ""}
+	return str(_en.get(text, text))
+
+func set_language(code: String) -> void:
+	lang = code if code in LANGUAGES else "en"
+	SEASON_NAMES = []
+	SHORT_NAMES = []
+	for i in SEASON_NAMES_ZH.size():
+		SEASON_NAMES.append(t(SEASON_NAMES_ZH[i]))
+		SHORT_NAMES.append(t(SHORT_NAMES_ZH[i]))
+
+func seal_name(index: int) -> String:
+	return t(str(seal(index).get("name", "季障")))
+
+func _init() -> void:
+	set_language(lang)
 
 func _ready() -> void:
 	test_mode = "--self-test" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--explore" in OS.get_cmdline_user_args() or "--playthrough" in OS.get_cmdline_user_args()
@@ -184,7 +214,7 @@ func reset() -> void:
 	deaths = 0
 	shifts = 0
 	won = false
-	log_echo("第一代季芽在春之谷苏醒。")
+	log_echo(t("第一代季芽在春之谷苏醒。"))
 
 func _first_core_position() -> Vector2:
 	# The first core waits a short walk into the spring map, on ground the player can reach.
@@ -199,7 +229,7 @@ func _first_core_position() -> Vector2:
 	return Vector2(best[0], best[1])
 
 func log_echo(message: String) -> void:
-	history.push_front("第 %d 代  ·  %s" % [generation, message])
+	history.push_front(t("第 %d 代  ·  %s") % [generation, message])
 	if history.size() > 24:
 		history.resize(24)
 
@@ -236,7 +266,7 @@ func bury(at: Vector2, reason: String, at_seal: bool = false) -> Dictionary:
 	if at_seal and where < FINAL and not is_seal_open(where):
 		open_seal(where, "rest")
 		opened = true
-		add_deed("在%s长眠，%s为后来者让开了路" % [SEASON_NAMES[where], seal(where).get("name", "季障")])
+		add_deed(t("在%s长眠，%s为后来者让开了路") % [SEASON_NAMES[where], seal_name(where)])
 	echoes.append({"scene": where, "x": at.x, "y": at.y, "generation": generation})
 	if echoes.size() > 40:
 		echoes.pop_front()
@@ -245,7 +275,7 @@ func bury(at: Vector2, reason: String, at_seal: bool = false) -> Dictionary:
 		core_scene = where
 		core_position = _drop_point(where, at)
 		has_core = false
-	log_echo(reason + " 季核留在%s。" % SEASON_NAMES[core_scene])
+	log_echo(reason + t(" 季核留在%s。") % SEASON_NAMES[core_scene])
 	lineage.append({"generation": generation, "deeds": deeds.duplicate(), "end": "%s · %s" % [SEASON_NAMES[where], reason]})
 	if lineage.size() > 30:
 		lineage.pop_front()
@@ -283,7 +313,7 @@ func load_game() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(save_file))
 	# Version 2 saves predate seals; they load with every seal still closed.
 	if not data is Dictionary or not int(data.get("version", 0)) in [2, SAVE_VERSION]:
-		load_notice = "存档无法读取，可以开始新的旅程。"
+		load_notice = t("存档无法读取，可以开始新的旅程。")
 		return
 	season = clampi(int(data.get("season", 0)), 0, FINAL)
 	generation = maxi(1, int(data.get("generation", 1)))

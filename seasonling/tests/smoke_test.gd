@@ -64,7 +64,7 @@ func run(game: Node) -> void:
 
 	# A survived shift costs spirit and moves to the next map's start.
 	check(game.perform_shift(0.99) == "shift", "Shift succeeds on a high roll")
-	check(WorldState.season == 1 and WorldState.spirit == 75, "Shift moves to summer and costs 25")
+	check(WorldState.season == 1 and WorldState.spirit == 100 - WorldState.SHIFT_COST, "Shift moves to summer and costs %d" % WorldState.SHIFT_COST)
 	check(game.player.position.distance_to(WorldState.spawn(1)) < 1, "Shift starts at the summer entrance")
 
 	# Walking off the right edge of a passable map enters the next one.
@@ -142,6 +142,7 @@ func run(game: Node) -> void:
 	await _seal_checks(game)
 	await _crouch_checks(game)
 	await _safety_checks(game)
+	await _language_checks(game)
 
 	# Read/write round trip uses a separate test file, never the user's real save.
 	var clone = load("res://scripts/world_state.gd").new()
@@ -218,7 +219,7 @@ func _seal_checks(game: Node) -> void:
 	game.player.position = _seal_spot(game, 0)
 	check(game.perform_shift(0.99) == "shift" and WorldState.season == 1, "Shift at the spring seal reaches summer")
 	check(WorldState.is_seal_open(0) and WorldState.seals_open["0"].how == "shift", "Shift at the seal opens it")
-	check("撕开了春之谷的根障" in WorldState.deeds, "Tearing a seal is remembered")
+	check(WorldState.t("撕开了%s") % (WorldState.t("%s的%s") % [WorldState.SEASON_NAMES[0], WorldState.seal_name(0)]) in WorldState.deeds, "Tearing a seal is remembered")
 
 	# Shifting away from the seal crosses the season but leaves the seal closed.
 	WorldState.has_core = true
@@ -347,6 +348,21 @@ func _safety_checks(game: Node) -> void:
 	game.enter_scene(0)
 	check(not game.forest.guide_on, "The guide resets on a new map")
 	WorldState.reset()
+
+## English is the default; Chinese can be chosen in settings and every screen rebuilds.
+func _language_checks(game: Node) -> void:
+	check(WorldState.lang == "en" and WorldState.SEASON_NAMES[0] == "Spring Vale", "English is the default language")
+	check(WorldState.t("设置") == "Settings" and WorldState.seal_name(3) == "Ice Thorns", "English text is looked up")
+	game.show_menu()
+	game.show_settings()
+	game.set_language("zh")
+	await frames(2)
+	check(WorldState.lang == "zh" and WorldState.SEASON_NAMES[0] == "春之谷" and WorldState.t("设置") == "设置", "Switching to Chinese")
+	check(game.state == "settings" and game.season_chips.size() == 5 and game.season_chips[0].text == "春", "Settings stay open and the HUD rebuilds in Chinese")
+	game.set_language("en")
+	await frames(2)
+	check(game.season_chips[0].text == "Spring" and game.presentation.settings_return == "menu", "Switching back to English keeps the way back to the menu")
+	game.show_menu()
 
 func _crouch_checks(game: Node) -> void:
 	WorldState.reset()
