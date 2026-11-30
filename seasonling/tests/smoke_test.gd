@@ -219,7 +219,7 @@ func _seal_checks(game: Node) -> void:
 	game.player.position = _seal_spot(game, 0)
 	check(game.perform_shift(0.99) == "shift" and WorldState.season == 1, "Shift at the spring seal reaches summer")
 	check(WorldState.is_seal_open(0) and WorldState.seals_open["0"].how == "shift", "Shift at the seal opens it")
-	check(WorldState.t("撕开了%s") % (WorldState.t("%s的%s") % [WorldState.SEASON_NAMES[0], WorldState.seal_name(0)]) in WorldState.deeds, "Tearing a seal is remembered")
+	check(WorldState.t("打开了%s") % (WorldState.t("%s的%s") % [WorldState.SEASON_NAMES[0], WorldState.seal_name(0)]) in WorldState.deeds, "Tearing a seal is remembered")
 
 	# Shifting away from the seal crosses the season but leaves the seal closed.
 	WorldState.has_core = true

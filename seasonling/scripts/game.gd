@@ -177,7 +177,7 @@ func _process(delta: float) -> void:
 		game_audio.tone("step")
 		effects.burst(player.position + Vector2(-player.facing * 6, 16), Color("bac6a0"), 2, 20)
 	if player.position.y > 740:
-		die(WorldState.t("季芽落入深渊，化作了森林的养分。"))
+		die(WorldState.t("掉进了深渊。"))
 		return
 	if not WorldState.has_core and forest.core_visible and WorldState.core_scene == WorldState.season and player.position.distance_to(WorldState.core_position) < 30:
 		pickup_core()
@@ -202,7 +202,7 @@ func _process(delta: float) -> void:
 		if shift_hold >= REST_HOLD:
 			shift_latched = true
 			var at_seal = forest.at_seal(player.position)
-			die(WorldState.t("在%s前长眠，把养分交给了森林。") % WorldState.seal_name(WorldState.season) if at_seal else WorldState.t("季芽选择在此长眠，将道路留给下一代。"), at_seal)
+			die(WorldState.t("在%s前长眠。") % WorldState.seal_name(WorldState.season) if at_seal else WorldState.t("在这里长眠。"), at_seal)
 	if Input.is_action_just_released("shift_season"):
 		# A tap shifts. Letting go once the rest bar is showing cancels the rest instead,
 		# so backing out of a rest never fires a risky shift by surprise.
@@ -249,16 +249,16 @@ func _input(event: InputEvent) -> void:
 func _update_hud() -> void:
 	var s = WorldState.season
 	season_label.text = WorldState.SEASON_NAMES[s]
-	generation_label.text = WorldState.t("第 %d 代  ·  %s") % [WorldState.generation, [WorldState.t("萌发"), WorldState.t("舒展"), WorldState.t("回响"), WorldState.t("归根"), WorldState.t("归种")][s]]
+	generation_label.text = WorldState.t("第 %d 代") % WorldState.generation
 	spirit_label.text = "%d" % WorldState.spirit if WorldState.has_core else "—"
 	for i in season_chips.size():
 		season_chips[i].modulate = MINT if i == s else Color("6d8579")
 	if s == WorldState.FINAL:
-		risk_label.text = WorldState.t("最后的跃迁  ·  不会归土")
+		risk_label.text = WorldState.t("最后一次跃迁  ·  不会死亡")
 		risk_label.modulate = Color.WHITE
 	else:
 		var rate = roundi(WorldState.DEATH_RISK[s] * 100)
-		risk_label.text = WorldState.t("%s → %s  ·  归土风险 %d%%") % [WorldState.SHORT_NAMES[s], WorldState.SHORT_NAMES[0] if s == 3 else WorldState.SHORT_NAMES[s + 1], rate]
+		risk_label.text = WorldState.t("%s → %s  ·  死亡几率 %d%%") % [WorldState.SHORT_NAMES[s], WorldState.SHORT_NAMES[0] if s == 3 else WorldState.SHORT_NAMES[s + 1], rate]
 		risk_label.modulate = Color("e7b994") if rate >= 50 else Color.WHITE
 	objective_label.text = _objective()
 	objective_label.visible = hints_enabled
@@ -282,8 +282,8 @@ func _update_hud() -> void:
 		for node in group.nodes:
 			node.modulate.a = move_toward(node.modulate.a, 0.18 if hidden else 1.0, get_process_delta_time() * 4)
 	if shift_hold > REST_SHOW:
-		context_label.text = WorldState.t("归土长眠  ·  %d%%") % mini(100, roundi((shift_hold - REST_SHOW) / (REST_HOLD - REST_SHOW) * 100))
-		context_detail.text = WorldState.t("继续按住结束此生；松开则取消。季核会留在原地。")
+		context_label.text = WorldState.t("长眠  ·  %d%%") % mini(100, roundi((shift_hold - REST_SHOW) / (REST_HOLD - REST_SHOW) * 100))
+		context_detail.text = WorldState.t("继续按住会结束这一代，季核留在原地。松开取消。")
 		context_label.show()
 		context_detail.show()
 
@@ -304,7 +304,7 @@ func _update_guide(delta: float) -> void:
 			guide_lost += 0.2
 		if guide_lost > 15 and not guide_told and hints_enabled:
 			guide_told = true
-			toast(WorldState.t("这里好像没有出路"), WorldState.t("四处试试助跑跳和蹲下。实在出不去，就按住 Shift 2.5 秒长眠——下一代会从春之谷重新出发，季核也会落回能走到的地方。"), 10)
+			toast(WorldState.t("好像卡住了"), WorldState.t("试试助跑跳或蹲下。出不去的话，按住 Shift 2.5 秒长眠。下一代从春之谷开始，季核会放在能走到的地方。"), 10)
 		return
 	guide_lost = 0
 	var d = int(p[2])
@@ -319,7 +319,7 @@ func _update_guide(delta: float) -> void:
 	if not forest.guide_on and guide_stuck >= GUIDE_AFTER and hints_enabled:
 		forest.guide_on = true
 		guide_start = guide_best
-		toast(WorldState.t("萤火来引路了"), WorldState.t("跟着光点走。按住空格跳得更高，助跑能跳得更远；低矮的缝隙会自动蹲下。"), 7)
+		toast(WorldState.t("萤火虫会带路"), WorldState.t("跟着光点走。按住空格跳得更高，助跑跳得更远。"), 7)
 	if forest.guide_on:
 		forest.guide_path = WorldState.route_path(WorldState.season, p, 10)
 
@@ -341,57 +341,57 @@ func _objective() -> String:
 	if not WorldState.has_core:
 		if WorldState.core_scene == s:
 			var dx = WorldState.core_position.x - player.position.x
-			return WorldState.t("找到青色季核  ·  %s %d 米") % ["→" if dx > 0 else "←", int(absf(dx) / 20)]
+			return WorldState.t("找到青色的季核  ·  %s %d 米") % ["→" if dx > 0 else "←", int(absf(dx) / 20)]
 		if WorldState.core_scene > s:
 			if closed:
-				return WorldState.t("季核在前方的%s，但%s还封着。没有季核无法跃迁——在它面前长眠，为下一代开路。") % [WorldState.SEASON_NAMES[WorldState.core_scene], _seal_name(s)]
-			return WorldState.t("季核在%s，一路向右前进。") % WorldState.SEASON_NAMES[WorldState.core_scene]
-		return WorldState.t("季核留在了身后的%s。") % WorldState.SEASON_NAMES[WorldState.core_scene]
+				return WorldState.t("季核在%s，但%s还关着。没有季核不能跃迁。在季障前长眠可以打开它。") % [WorldState.SEASON_NAMES[WorldState.core_scene], _seal_name(s)]
+			return WorldState.t("季核在%s。向右走。") % WorldState.SEASON_NAMES[WorldState.core_scene]
+		return WorldState.t("季核在后面的%s。") % WorldState.SEASON_NAMES[WorldState.core_scene]
 	if s == WorldState.FINAL:
-		return WorldState.t("走到种子放置地，短按 Shift 完成最后的跃迁。")
+		return WorldState.t("走到种子放置地，短按 Shift。")
 	if closed and s == 3:
-		return WorldState.t("冰棘只为长眠者融化。走到冰棘前（→ %d 米），长按 Shift。") % meters
+		return WorldState.t("冰棘只能靠长眠打开。走到冰棘前（→ %d 米），长按 Shift。") % meters
 	if closed:
-		return WorldState.t("前往%s（→ %d 米）。在它面前跃迁，或长眠。") % [_seal_name(s), meters]
+		return WorldState.t("走到%s（→ %d 米），在它前面跃迁或长眠。") % [_seal_name(s), meters]
 	if s == 3:
-		return WorldState.t("冰棘已融化。向右走出冬之冢，前往归种之地。")
-	return WorldState.t("季障已经打开。向右走到尽头，进入下一季。")
+		return WorldState.t("冰棘已打开。向右走到归种之地。")
+	return WorldState.t("季障已打开。向右走到尽头进入下一季。")
 
 func _context() -> Array[String]:
 	var s = WorldState.season
 	if forest.at_seed_site(player.position):
 		if WorldState.has_core:
-			return [WorldState.t("短按 Shift · 将季核种入大地"), WorldState.t("最后一次跃迁不会随机归土；只需季核仍有季灵。")]
+			return [WorldState.t("短按 Shift · 种下季核"), WorldState.t("这次跃迁不会死亡。")]
 		return [WorldState.t("种子放置地 · 需要季核"), WorldState.t("季核还没带到这里。")]
 	if player.low_passage_ahead() and not player.crouching:
-		return [WorldState.t("低矮通道 · 走进去会自动蹲下"), WorldState.t("也可以按住 S / ↓ 主动蹲下。")]
+		return [WorldState.t("低矮通道 · 自动蹲下"), ""]
 	if forest.at_seal(player.position):
 		var seal_name = WorldState.seal_name(WorldState.season)
 		if s == 3:
-			return [WorldState.t("长按 Shift · 在冰棘前长眠"), WorldState.t("冬季跃迁必然归土，燃尽的身体也融不开冰棘。只有长眠，能让它为后来者融化。")]
+			return [WorldState.t("长按 Shift · 在冰棘前长眠"), WorldState.t("冬季跃迁必定死亡。只有长眠能打开冰棘。")]
 		if not WorldState.has_core:
-			return [WorldState.t("长按 Shift · 长眠于此"), WorldState.t("没有季核无法跃迁。你的养分会让%s为下一代让开道路。") % seal_name]
+			return [WorldState.t("长按 Shift · 长眠"), WorldState.t("没有季核不能跃迁。长眠会打开%s。") % seal_name]
 		if WorldState.spirit < WorldState.SHIFT_COST:
-			return [WorldState.t("季灵不足 · 长按 Shift 长眠于此"), WorldState.t("%s会为后来者打开；季核留在这里，以满季灵等待下一代。") % seal_name]
-		return [WorldState.t("短按 Shift 跃迁 · 撕开%s  ·  归土风险 %d%%") % [seal_name, roundi(WorldState.DEATH_RISK[s] * 100)], WorldState.t("成功：季障永久敞开，你带着季核前往%s。失败：此生结束，季障仍在。\n长按 Shift：确定长眠于此，%s为后来者让路。") % [WorldState.SEASON_NAMES[s + 1], seal_name]]
+			return [WorldState.t("季灵不足 · 长按 Shift 长眠"), WorldState.t("长眠会打开%s。季核留在这里，季灵回满。") % seal_name]
+		return [WorldState.t("短按 Shift 跃迁 · 打开%s  ·  死亡几率 %d%%") % [seal_name, roundi(WorldState.DEATH_RISK[s] * 100)], WorldState.t("成功：季障打开，你进入%s。失败：这一代死亡，季障不打开。\n长按 Shift：长眠，%s一定会打开。") % [WorldState.SEASON_NAMES[s + 1], seal_name]]
 	if not WorldState.has_core:
-		return [WorldState.t("寻找青色季核 · 触碰即可拾取"), WorldState.t("没有季核时无法跃迁，只能步行。")]
+		return [WorldState.t("找到青色的季核 · 碰到就能拾取"), WorldState.t("没有季核不能跃迁。")]
 	if s == WorldState.FINAL:
-		return [WorldState.t("向右寻找发光的土壤  →"), WorldState.t("那里就是种子放置地。")]
+		return [WorldState.t("向右走，找发光的土壤  →"), WorldState.t("那里就是种子放置地。")]
 	if WorldState.spirit < WorldState.SHIFT_COST:
-		return [WorldState.t("季灵不足 · 长按 Shift 2.5 秒长眠"), WorldState.t("季核会留在原地，季灵回满后等待下一代。")]
+		return [WorldState.t("季灵不足 · 长按 Shift 2.5 秒长眠"), WorldState.t("季核留在原地，季灵回满。")]
 	if forest.seal_closed():
-		return [WorldState.t("向右前进  →"), WorldState.t("季障前的跃迁会把它永久撕开；在别处跃迁，季障仍会挡住后来者。")]
-	return [WorldState.t("向右前进  →"), WorldState.t("走到尽头进入下一季。")]
+		return [WorldState.t("向右走  →"), WorldState.t("只有在季障前跃迁才能打开季障。")]
+	return [WorldState.t("向右走  →"), WorldState.t("走到尽头进入下一季。")]
 
 func pickup_core() -> void:
 	game_audio.tone("pickup")
 	effects.burst(player.position, MINT, 30, 120)
 	WorldState.has_core = true
 	WorldState.spirit = 100
-	WorldState.log_echo(WorldState.t("在%s拾起季核，季灵重新充满。") % WorldState.SEASON_NAMES[WorldState.season])
+	WorldState.log_echo(WorldState.t("在%s拾起季核。") % WorldState.SEASON_NAMES[WorldState.season])
 	WorldState.save_game(player.position)
-	toast(WorldState.t("已拾取季核 · 季灵 100"), WorldState.t("束手无策时，短按 Shift 跃迁到下一季。每次消耗 %d 季灵，并有归土风险；Tab 查看详情。") % WorldState.SHIFT_COST, 8)
+	toast(WorldState.t("已拾取季核 · 季灵 100"), WorldState.t("短按 Shift 跃迁到下一季，每次消耗 %d 季灵，有死亡几率。Tab 查看详情。") % WorldState.SHIFT_COST, 8)
 
 func enter_scene(index: int) -> void:
 	WorldState.season = index
@@ -420,25 +420,25 @@ func perform_shift(roll: float = -1.0) -> String:
 			toast(WorldState.t("还没到种子放置地"), WorldState.t("向右寻找发光的土壤，再短按 Shift。"))
 			return "far"
 		if WorldState.spirit <= 0:
-			toast(WorldState.t("季核已经黯淡"), WorldState.t("季灵耗尽了。长按 Shift 长眠，让下一代带着满季灵的季核回来。"))
+			toast(WorldState.t("季灵耗尽"), WorldState.t("长按 Shift 长眠。下一代拿到的季核季灵是满的。"))
 			return "empty"
 		WorldState.won = true
 		WorldState.spirit = 0
-		WorldState.add_deed(WorldState.t("把季核种入归种之地，唤醒了森林"))
-		WorldState.lineage.append({"generation": WorldState.generation, "deeds": WorldState.deeds.duplicate(), "end": WorldState.t("归种之地 · 四季重新流动。")})
+		WorldState.add_deed(WorldState.t("在归种之地种下季核"))
+		WorldState.lineage.append({"generation": WorldState.generation, "deeds": WorldState.deeds.duplicate(), "end": WorldState.t("种下了季核。")})
 		WorldState.deeds.clear()
-		WorldState.log_echo(WorldState.t("将季核种入归种之地，四季重新开始流动。"))
+		WorldState.log_echo(WorldState.t("在归种之地种下了季核。"))
 		WorldState.save_game(player.position)
 		forest.queue_redraw()
 		return "win"
 	if WorldState.spirit < WorldState.SHIFT_COST:
-		toast(WorldState.t("季灵不足，无法跃迁"), WorldState.t("长按 Shift 2.5 秒长眠。季核将留在这里，以满季灵等待下一代。"))
+		toast(WorldState.t("季灵不足，无法跃迁"), WorldState.t("长按 Shift 2.5 秒长眠。季核留在这里，季灵回满。"))
 		return "empty"
 	WorldState.spirit -= WorldState.SHIFT_COST
 	WorldState.shifts += 1
 	var sample = randf() if roll < 0 else roll
 	if sample < WorldState.DEATH_RISK[WorldState.season]:
-		die(WorldState.t("跨季灵力燃尽，季芽归土。"))
+		die(WorldState.t("跃迁失败，死亡。"))
 		return "death"
 	game_audio.tone("shift")
 	effects.burst(player.position, MINT, 55, 180)
@@ -448,17 +448,17 @@ func perform_shift(roll: float = -1.0) -> String:
 	if tore:
 		WorldState.open_seal(from, "shift")
 		WorldState.seals_open[str(from)].seen = true
-		WorldState.add_deed(WorldState.t("撕开了%s") % _seal_name(from))
-		WorldState.log_echo(WorldState.t("跃迁撕开了%s。") % _seal_name(from))
+		WorldState.add_deed(WorldState.t("打开了%s") % _seal_name(from))
+		WorldState.log_echo(WorldState.t("跃迁打开了%s。") % _seal_name(from))
 	else:
 		WorldState.log_echo(WorldState.t("从%s跃迁到%s。") % [WorldState.SEASON_NAMES[from], WorldState.SEASON_NAMES[from + 1]])
 	enter_scene(from + 1)
 	if tore:
-		toast(WorldState.t("撕开了%s · 抵达%s") % [WorldState.seal_name(from), WorldState.SEASON_NAMES[WorldState.season]], WorldState.t("那道季障会为后来的季芽一直敞开。"), 6)
+		toast(WorldState.t("打开了%s · 到达%s") % [WorldState.seal_name(from), WorldState.SEASON_NAMES[WorldState.season]], WorldState.t("这道季障以后一直是开的。"), 6)
 	elif not WorldState.is_seal_open(from):
-		toast(WorldState.t("已抵达 %s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("你越过了%s，但它仍然封着——后来者还得打开它。") % _seal_name(from), 6)
+		toast(WorldState.t("到达%s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("%s没有打开，下一代还要再打开它。") % _seal_name(from), 6)
 	else:
-		toast(WorldState.t("已抵达 %s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("从这一季的入口重新出发。"), 5)
+		toast(WorldState.t("到达%s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("从这一季的入口开始。"), 5)
 	return "shift"
 
 func animate_shift() -> void:
@@ -486,8 +486,8 @@ func walk_to_next_scene() -> void:
 	tween.tween_property(fade, "modulate:a", 1.0, 0.35)
 	await tween.finished
 	enter_scene(WorldState.season + 1)
-	WorldState.log_echo(WorldState.t("步行抵达%s。") % WorldState.SEASON_NAMES[WorldState.season])
-	toast(WorldState.t("抵达 %s") % WorldState.SEASON_NAMES[WorldState.season], WorldState.t("步行穿过季节不消耗季灵。"), 4)
+	WorldState.log_echo(WorldState.t("走到了%s。") % WorldState.SEASON_NAMES[WorldState.season])
+	toast(WorldState.t("到达%s") % WorldState.SEASON_NAMES[WorldState.season], "", 4)
 	var out = create_tween()
 	out.tween_property(fade, "modulate:a", 0.0, 0.45)
 	await out.finished
@@ -510,7 +510,7 @@ func die(reason: String, at_seal: bool = false) -> void:
 		rebirth_ready_time = Time.get_ticks_msec() / 1000.0 + 1.1
 	else:
 		var where = WorldState.SEASON_NAMES[WorldState.core_scene]
-		toast(WorldState.t("归土之后 · 第 %d 代苏醒") % WorldState.generation, WorldState.t("季核留在%s，季灵已回满。森林记得前代走过的路。") % where, 8)
+		toast(WorldState.t("第 %d 代出发") % WorldState.generation, WorldState.t("季核在%s，季灵已回满。") % where, 8)
 
 ## The first time a later generation sees a seal an ancestor opened, say who opened it.
 func _check_seal_reveal() -> void:
@@ -524,9 +524,9 @@ func _check_seal_reveal() -> void:
 	game_audio.tone("pickup")
 	var seal_name = WorldState.seal_name(WorldState.season)
 	if info.how == "rest":
-		toast(WorldState.t("第 %d 代在这里长眠") % int(info.generation), WorldState.t("%s吸收了它的养分，为你让开了路。") % seal_name, 7)
+		toast(WorldState.t("第 %d 代在这里长眠") % int(info.generation), WorldState.t("%s因此打开了。") % seal_name, 7)
 	else:
-		toast(WorldState.t("第 %d 代曾在这里撕开季节") % int(info.generation), WorldState.t("%s从那以后一直敞开着。") % seal_name, 7)
+		toast(WorldState.t("第 %d 代在这里跃迁成功") % int(info.generation), WorldState.t("%s一直是开的。") % seal_name, 7)
 	var span = forest.seal_data.spans[forest.seal_data.spans.size() - 1]
 	effects.burst(Vector2(float(forest.seal_data.x), float(span[1]) - 10), Color(str(forest.seal_data.get("glow", "ffffff"))), 40, 130)
 
@@ -535,7 +535,7 @@ func show_season_card() -> void:
 		return
 	var s = WorldState.season
 	season_card_title.text = WorldState.SEASON_NAMES[s]
-	season_card_sub.text = WorldState.SEASON_EN[s] + WorldState.t("   ·   第 %d 代") % WorldState.generation
+	season_card_sub.text = WorldState.t("第 %d 代") % WorldState.generation
 	season_card.modulate.a = 0
 	season_card.show()
 	if season_tween:
@@ -571,7 +571,7 @@ func start_game(fresh: bool = false) -> void:
 	if WorldState.won:
 		show_ending()
 	elif fresh:
-		toast(WorldState.t("最后的灵种 · 第一代"), WorldState.t("穿过四季，把季核带到归种之地。每一季都有一道季障；先在春之谷里找到青色的季核。"), 8)
+		toast(WorldState.t("第 1 代"), WorldState.t("先在春之谷找到青色的季核。每一季的尽头有一道季障。打开四道季障，把季核带到归种之地。"), 8)
 	show_season_card()
 
 func resume() -> void:
@@ -787,7 +787,7 @@ func _capture() -> void:
 	_sync_camera(true)
 	forest.guide_clock = 1.3
 	await _shot(directory, "firefly_guide")
-	presentation.show_rebirth({"generation": 2, "season": 1, "reason": WorldState.t("在藤幕前长眠，把养分交给了森林。"), "opened": true, "carried": true, "core_scene": 1})
+	presentation.show_rebirth({"generation": 2, "season": 1, "reason": WorldState.t("在藤幕前长眠。"), "opened": true, "carried": true, "core_scene": 1})
 	await _shot(directory, "rebirth")
 	resume()
 	enter_scene(WorldState.FINAL)
@@ -803,11 +803,11 @@ func _capture() -> void:
 	resume()
 	WorldState.won = true
 	WorldState.lineage.assign([
-		{"generation": 1, "deeds": [WorldState.t("撕开了春之谷的根障")], "end": WorldState.t("夏之森 · 跨季灵力燃尽，季芽归土。")},
-		{"generation": 2, "deeds": [WorldState.t("在夏之森长眠，藤幕为后来者让开了路")], "end": ""},
-		{"generation": 3, "deeds": [], "end": WorldState.t("秋之崖 · 季芽落入深渊，化作了森林的养分。")},
-		{"generation": 4, "deeds": [WorldState.t("撕开了秋之崖的枯枝"), WorldState.t("在冬之冢长眠，冰棘为后来者让开了路")], "end": ""},
-		{"generation": 5, "deeds": [WorldState.t("把季核种入归种之地，唤醒了森林")], "end": ""}])
+		{"generation": 1, "deeds": [WorldState.t("打开了春之谷的根障")], "end": WorldState.t("夏之森 · 跃迁失败，死亡。")},
+		{"generation": 2, "deeds": [WorldState.t("在夏之森长眠，打开了藤幕")], "end": ""},
+		{"generation": 3, "deeds": [], "end": WorldState.t("秋之崖 · 掉进了深渊。")},
+		{"generation": 4, "deeds": [WorldState.t("打开了秋之崖的枯枝"), WorldState.t("在冬之冢长眠，打开了冰棘")], "end": ""},
+		{"generation": 5, "deeds": [WorldState.t("在归种之地种下季核")], "end": ""}])
 	WorldState.generation = 5
 	show_ending()
 	await _shot(directory, "ending")

@@ -8,7 +8,6 @@ const SAVE_VERSION = 3
 const SCENE_KEYS = ["spring", "summer", "autumn", "winter", "final"]
 const SEASON_NAMES_ZH = ["春之谷", "夏之森", "秋之崖", "冬之冢", "归种之地"]
 const SHORT_NAMES_ZH = ["春", "夏", "秋", "冬", "终"]
-const SEASON_EN = ["SPRING", "SUMMER", "AUTUMN", "WINTER", "HOMECOMING"]
 const LANGUAGES = ["en", "zh"]
 ## Display names follow the language (set_language). English is the default.
 var SEASON_NAMES: Array = []
@@ -214,7 +213,7 @@ func reset() -> void:
 	deaths = 0
 	shifts = 0
 	won = false
-	log_echo(t("第一代季芽在春之谷苏醒。"))
+	log_echo(t("从春之谷出发。"))
 
 func _first_core_position() -> Vector2:
 	# The first core waits a short walk into the spring map, on ground the player can reach.
@@ -266,7 +265,7 @@ func bury(at: Vector2, reason: String, at_seal: bool = false) -> Dictionary:
 	if at_seal and where < FINAL and not is_seal_open(where):
 		open_seal(where, "rest")
 		opened = true
-		add_deed(t("在%s长眠，%s为后来者让开了路") % [SEASON_NAMES[where], seal_name(where)])
+		add_deed(t("在%s长眠，打开了%s") % [SEASON_NAMES[where], seal_name(where)])
 	echoes.append({"scene": where, "x": at.x, "y": at.y, "generation": generation})
 	if echoes.size() > 40:
 		echoes.pop_front()
@@ -275,7 +274,7 @@ func bury(at: Vector2, reason: String, at_seal: bool = false) -> Dictionary:
 		core_scene = where
 		core_position = _drop_point(where, at)
 		has_core = false
-	log_echo(reason + t(" 季核留在%s。") % SEASON_NAMES[core_scene])
+	log_echo(reason + t(" 季核在%s。") % SEASON_NAMES[core_scene])
 	lineage.append({"generation": generation, "deeds": deeds.duplicate(), "end": "%s · %s" % [SEASON_NAMES[where], reason]})
 	if lineage.size() > 30:
 		lineage.pop_front()
