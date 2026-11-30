@@ -89,3 +89,15 @@ powershell -ExecutionPolicy Bypass -File seasonling/tools/build_web.ps1 -GodotEx
 程序使用 AI 辅助编写。关卡分层画由画师绘制；主菜单画、角色和装饰图由 Qwen-Image 2.1 生成。季障、墓芽、季节着色、角色部件动画、交互音效由引擎绘制或合成。界面字体为 Noto Sans SC / Noto Serif SC 的子集（SIL OFL 1.1，见 `seasonling/assets/fonts/OFL.txt`）。
 
 已用素材的生成请求见 [`prompts/`](seasonling/assets/art/v2/prompts/)。Godot 及其第三方组件声明保留在 [`third_party/godot/`](seasonling/third_party/godot/)。
+
+## 制作与许可
+
+- 策划与程序：Miranda Lu
+- 美术：AquaZ
+
+| 内容 | 许可 |
+| --- | --- |
+| 源代码（脚本、着色器、场景、测试、工具） | [MIT](LICENSE)，© 2026 Miranda Lu |
+| 美术（`assets/art/`、关卡画 `assets/levels/*/bg_*.png`、`itch/` 图片） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，© 2026 AquaZ、Miranda Lu |
+| 音乐 | CC BY 4.0，作者见 [`CREDITS.txt`](seasonling/assets/music/CREDITS.txt) |
+| 字体 | SIL OFL 1.1 |

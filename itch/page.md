@@ -57,7 +57,8 @@ Language: English or Simplified Chinese (Settings → Language).
 
 ### Credits
 
-- **Design, code & level painting:** the Seasonling team
+- **Design & code:** Miranda Lu
+- **Art:** AquaZ
 - **Music:** all CC BY 4.0
   - "Hymn To The Dawn", "Snowfall" and "Hiraeth" by Scott Buckley: www.scottbuckley.com.au
   - "Windswept", "Meditation Impromptu 02" and "Heartbreaking" by Kevin MacLeod: incompetech.com
@@ -67,7 +68,7 @@ Language: English or Simplified Chinese (Settings → Language).
 ### AI disclosure
 
 - **Code:** written with AI assistance.
-- **Art:** the title art, character and decoration images were generated with Qwen-Image 2.1. The level paintings were drawn by our artist.
+- **Art:** the title art, character and decoration images were generated with Qwen-Image 2.1. The level paintings were drawn by AquaZ.
 - **Sound:** effects are synthesized in-engine. The music is human-made (credited above).
 
 ---
