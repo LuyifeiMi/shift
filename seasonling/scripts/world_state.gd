@@ -47,6 +47,14 @@ var _routes = {}
 
 ## Bundled Noto subsets (tools/subset_fonts.py) so every platform, including the web build,
 ## shows the same Chinese text. System fonts stay as a fallback for any glyph not in the subset.
+## AstroVision (SIL OFL) for the English game title; Latin only, so it falls back to the serif.
+func display_font() -> Font:
+	if not _fonts.has("display"):
+		var font: Font = load("res://assets/fonts/AstroVision.ttf")
+		font.fallbacks = [ui_font(true)]
+		_fonts["display"] = font
+	return _fonts["display"]
+
 func ui_font(serif: bool = false) -> Font:
 	var key = "serif" if serif else "sans"
 	if not _fonts.has(key):

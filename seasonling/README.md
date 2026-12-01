@@ -12,6 +12,7 @@
 | `scripts/game_ui.gd` | 菜单、HUD、归土画面、季核档案、结局 |
 | `assets/levels/<季节>/level.json` | 由 `tools/build_levels.py` 从画师分层图生成的碰撞与出生点 |
 | `assets/levels/design.json` | 手工设计数据：季障的位置、样式、颜色 |
+| `tools/build_terrain.py` | 应用 `design.json` 里的地形修改（如秋之崖地下通道），重描碰撞，生成地形图 `terrain_*.png` 和植物位置 |
 | `tools/seal_spans.py` | 关卡图重建后重新计算季障的绘制高度 |
 | `tools/subset_fonts.py` | 修改中文文字后重新裁剪内置字体 |
 | `tools/build_windows.ps1`、`tools/build_web.ps1` | 构建 Windows 与网页发行版 |

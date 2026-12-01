@@ -2,7 +2,17 @@ extends Node2D
 ## One map per season, painted by the artist. Collision is traced from the terrain layer
 ## by tools/build_levels.py and stored as outline segments in level.json.
 
-const ART_SCALE = 720.0 / 1080.0
+## Per map: background painting and the colours the terrain shader paints rock with.
+const LOOKS = [
+	{"art": "res://assets/art/spring.png", "haze": "1f4040", "rock": "8a9a76", "deep": "4a5a4c", "rim": "1d2924", "cap": "a7c98b", "cap_shade": "5f8a5c", "cap_depth": 8, "flora": "b3c19b"},
+	{"art": "res://assets/art/v2/summer.png", "haze": "173b3c", "rock": "718b6a", "deep": "3b5446", "rim": "16241e", "cap": "8cc07f", "cap_shade": "4d7f57", "cap_depth": 8, "flora": "a1b68b"},
+	{"art": "res://assets/art/v2/summer.png", "haze": "3b2a1c", "rock": "b19a75", "deep": "65493a", "rim": "2a1d14", "cap": "dba76a", "cap_shade": "a8693a", "cap_depth": 7, "flora": "c2aa7f"},
+	{"art": "res://assets/art/v2/winter.png", "haze": "26394a", "rock": "8fa6b0", "deep": "485a68", "rim": "1b252e", "cap": "eef3f4", "cap_shade": "b9cbd3", "cap_depth": 10, "flora": "8dadaf"},
+	{"art": "res://assets/art/v2/title.png", "haze": "173b3c", "rock": "8a9a76", "deep": "40523f", "rim": "1a2620", "cap": "b5cf8f", "cap_shade": "6a9160", "cap_depth": 8, "flora": "b3c19b"},
+]
+## Plant cut-outs in assets/art/v2/flora.png (magenta background, keyed out by a shader).
+const FLORA = [Rect2(0, 54, 480, 412), Rect2(494, 197, 526, 270), Rect2(1040, 178, 488, 288), Rect2(8, 540, 470, 349), Rect2(501, 583, 520, 308), Rect2(1068, 564, 440, 330)]
+var look: Dictionary = {}
 var width = 1280.0
 var phase = 0.0
 var core_visible = true
@@ -33,14 +43,32 @@ func build() -> void:
 	exit_x = float(data.get("exit", [width - 80, 0])[0])
 	walk_through = bool(data.get("walk_through", false))
 	var folder = "res://assets/levels/%s/" % WorldState.SCENE_KEYS[WorldState.season]
-	for tile in data.get("tiles", []):
+	look = LOOKS[WorldState.season]
+	var backdrop = load("res://scripts/forest_background.gd").new()
+	backdrop.painting = load(look.art)
+	backdrop.autumn = WorldState.season == 2
+	backdrop.winter = WorldState.season == 3
+	backdrop.alive = WorldState.won
+	backdrop.haze = Color(look.haze)
+	add_child(backdrop)
+	# Rock is painted by a shader from the traced terrain; the artist's painting is only
+	# the reference the terrain was traced from.
+	var rock = ShaderMaterial.new()
+	rock.shader = load("res://shaders/terrain.gdshader")
+	rock.set_shader_parameter("stone", load("res://assets/art/v2/stone.png"))
+	for key in ["rock", "deep", "rim", "cap", "cap_shade"]:
+		rock.set_shader_parameter(key, Color(look[key]))
+	rock.set_shader_parameter("cap_depth", float(look.cap_depth))
+	for tile in data.get("terrain", []):
 		var sprite = Sprite2D.new()
 		sprite.texture = load(folder + tile.file)
 		sprite.centered = false
 		sprite.position = Vector2(float(tile.x), 0)
-		sprite.scale = Vector2(ART_SCALE, ART_SCALE)
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		sprite.material = rock
 		sprite.z_index = -5
 		add_child(sprite)
+	_plant(data.get("props", []))
 	# Every outline (outer edges and cave holes alike) becomes a closed chain of segments,
 	# so caves inside solid rock need no polygon decomposition.
 	var body = StaticBody2D.new()
@@ -79,6 +107,26 @@ func build() -> void:
 		add_child(seal_body)
 	queue_redraw()
 
+func _plant(spots: Array) -> void:
+	var atlas = load("res://assets/art/v2/flora.png")
+	var keyed = ShaderMaterial.new()
+	keyed.shader = load("res://shaders/chroma_key.gdshader")
+	for spot in spots:
+		var region: Rect2 = FLORA[int(spot[2]) % FLORA.size()]
+		var texture = AtlasTexture.new()
+		texture.atlas = atlas
+		texture.region = region
+		var sprite = Sprite2D.new()
+		sprite.texture = texture
+		sprite.material = keyed
+		var amount = float(spot[3]) / region.size.x
+		sprite.scale = Vector2(amount, amount) * Vector2(-1 if int(spot[0]) % 3 == 0 else 1, 1)
+		# Sink the base a little into the moss so plants grow out of the ground.
+		sprite.position = Vector2(float(spot[0]), float(spot[1]) + 3 - region.size.y * amount / 2)
+		sprite.modulate = Color(look.flora)
+		sprite.z_index = 2
+		add_child(sprite)
+
 func seal_closed() -> bool:
 	return seal_body != null
 
@@ -116,11 +164,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	for ramp in WorldState.ramps(WorldState.season):
-		var poly = PackedVector2Array()
-		for q in ramp.points:
-			poly.append(Vector2(q[0], q[1]))
-		draw_colored_polygon(poly, Color(str(ramp.color)))
+	# Ramps are baked into the terrain tiles, so only seals, graves and pickups are drawn here.
 	if not seal_data.is_empty():
 		_draw_seal(seal_data, seal_closed())
 	for echo in WorldState.echoes:
@@ -189,7 +233,7 @@ func _draw_echo(at: Vector2, gen: int) -> void:
 ## a faint pulsing seam in the season's light marks them as something that can change.
 func _draw_seal(data: Dictionary, closed: bool) -> void:
 	var x = float(data.x)
-	var wall = Color(str(data.get("wall", "202020")))
+	var wall = Color(look.get("deep", str(data.get("wall", "202020")))).darkened(0.25)
 	var glow = Color(str(data.get("glow", "ffffff")))
 	var kind = str(data.get("kind", "roots"))
 	var pulse = 0.5 + 0.5 * sin(phase * 2.2)

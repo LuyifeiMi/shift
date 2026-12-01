@@ -86,7 +86,7 @@ powershell -ExecutionPolicy Bypass -File seasonling/tools/build_web.ps1 -GodotEx
 
 背景音乐来自 Scott Buckley 与 Kevin MacLeod（incompetech.com），均为 CC BY 4.0，完整署名见 [`assets/music/CREDITS.txt`](seasonling/assets/music/CREDITS.txt)。itch.io 页面素材与文案在 [`itch/`](itch/)。
 
-程序使用 AI 辅助编写。关卡分层画由画师绘制；主菜单画、角色和装饰图由 Qwen-Image 2.1 生成。季障、墓芽、季节着色、角色部件动画、交互音效由引擎绘制或合成。界面字体为 Noto Sans SC / Noto Serif SC 的子集（SIL OFL 1.1，见 `seasonling/assets/fonts/OFL.txt`）。
+程序使用 AI 辅助编写。关卡分层画由画师绘制，作为地形参考；游戏里的地形由引擎按碰撞形状画成石头、苔藓与积雪，背景用森林画；主菜单画、角色和装饰图由 Qwen-Image 2.1 生成。季障、墓芽、季节着色、角色部件动画、交互音效由引擎绘制或合成。界面字体为 Noto Sans SC / Noto Serif SC 的子集（SIL OFL 1.1，见 `seasonling/assets/fonts/OFL.txt`）。
 
 已用素材的生成请求见 [`prompts/`](seasonling/assets/art/v2/prompts/)。Godot 及其第三方组件声明保留在 [`third_party/godot/`](seasonling/third_party/godot/)。
 
@@ -100,4 +100,4 @@ powershell -ExecutionPolicy Bypass -File seasonling/tools/build_web.ps1 -GodotEx
 | 源代码（脚本、着色器、场景、测试、工具） | [MIT](LICENSE)，© 2026 Miranda Lu |
 | 美术（`assets/art/`、关卡画 `assets/levels/*/bg_*.png`、`itch/` 图片） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，© 2026 AquaZ、Miranda Lu |
 | 音乐 | CC BY 4.0，作者见 [`CREDITS.txt`](seasonling/assets/music/CREDITS.txt) |
-| 字体 | SIL OFL 1.1 |
+| 字体（Noto Sans/Serif SC、AstroVision） | SIL OFL 1.1 |

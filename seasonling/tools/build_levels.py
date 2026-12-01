@@ -28,16 +28,12 @@ TRACE = 2          # 轮廓在 2 倍世界分辨率上描，再缩回去
 SCENES = {
     "spring": {"dir": "scene5", "solid": [4]},
     "summer": {"dir": "scene1 sea", "solid": [5]},
-    # carve：只在碰撞上挖空的矩形（世界坐标 x0, y0, x1, y1），画面不变。
-    # 秋季中段的岩壁从顶到底封死，这里开一条通道；之后请画师在画面上补一个洞口。
-    "autumn": {"dir": "scene2", "solid": [4, 5], "carve": [[1495, 248, 1612, 334]]},
+    # 秋季中段的岩壁从顶到底封死；穿过它的地下通道在 design.json 的 edits 里，
+    # 由 build_terrain.py 加到碰撞和地形图上。
+    "autumn": {"dir": "scene2", "solid": [4, 5]},
     "winter": {"dir": "scene3", "solid": [3, 4, 5]},
     "final": {"dir": "scene4", "solid": [4, 5]},
 }
-
-# 角色能力（与 player.gd 一致，略保守）
-HALF_W, BODY_H = 8, 31          # 角色碰撞：0.6 倍
-JUMP_RISE, JUMP_REACH = 112, 200  # 游戏里跳高 120，这里留余量；REACH 必须是 8 的倍数
 
 
 def load_layers(folder):
@@ -45,63 +41,7 @@ def load_layers(folder):
     return [Image.open(f).convert("RGBA") for f in files]
 
 
-def standing_nodes(solid):
-    """每 8 像素一列，找出能站人的位置 (x, 脚底 y)。"""
-    h, w = solid.shape
-    nodes = []
-    for x in range(HALF_W + 2, w - HALF_W - 2, 8):
-        col = solid[:, x]
-        edges = np.flatnonzero(~col[:-1] & col[1:])  # 空 -> 实 的交界：地面
-        for y in edges:
-            top = y - BODY_H
-            if top < 0:
-                continue
-            if not solid[top:y - 9, x - HALF_W + 3:x + HALF_W - 2].any():
-                nodes.append((x, int(y)))
-    return nodes
-
-
-def clear_path(solid, a, b):
-    """粗略判断 a 到 b 的跳跃路线有没有被墙挡住（走直线，或先起跳再平移）。"""
-    h, w = solid.shape
-    def seg(p, q):
-        n = int(max(abs(q[0] - p[0]), abs(q[1] - p[1])) // 6) + 2
-        xs = np.linspace(p[0], q[0], n).astype(int).clip(0, w - 1)
-        ys = np.linspace(p[1], q[1], n).astype(int).clip(0, h - 1)
-        return not solid[ys, xs].any()
-    pa, pb = (a[0], a[1] - 26), (b[0], b[1] - 26)
-    if seg(pa, pb):
-        return True
-    if pb[1] > pa[1] and seg(pa, (pb[0], pa[1])) and seg((pb[0], pa[1]), pb):
-        return True  # 走出边缘再落下
-    apex = (min(pa[1], pb[1]) - 40)
-    if apex < 0:
-        return False
-    return seg(pa, (pa[0], apex)) and seg((pa[0], apex), (pb[0], apex)) and seg((pb[0], apex), pb)
-
-
-def reach(solid, nodes, start):
-    """从 start 出发，乐观估计能到达哪些站立点。"""
-    by_col = {}
-    for n in nodes:
-        by_col.setdefault(n[0], []).append(n)
-    seen = {start}
-    stack = [start]
-    while stack:
-        a = stack.pop()
-        for dx in range(-JUMP_REACH, JUMP_REACH + 1, 8):
-            for b in by_col.get(a[0] + dx, ()):
-                if b in seen:
-                    continue
-                rise = a[1] - b[1]
-                if rise > JUMP_RISE:
-                    continue
-                if rise < 0 and abs(dx) > JUMP_REACH + min(120, -rise // 2):
-                    continue
-                if clear_path(solid, a, b):
-                    seen.add(b)
-                    stack.append(b)
-    return seen
+from level_reach import standing_nodes, clear_path, reach  # noqa: E402
 
 
 def build(name, cfg):

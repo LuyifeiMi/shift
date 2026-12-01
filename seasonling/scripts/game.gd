@@ -59,6 +59,7 @@ var camera_impact = 0.0
 var quitting = false
 var journey_started = false
 var rebirth_ready_time = 0.0
+var intro_ready_time = 0.0
 var hud_fade_groups: Array = []
 var season_card: Control
 var season_card_title: Label
@@ -229,6 +230,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if not event.is_pressed() or event.is_echo():
+		return
+	if state == "intro":
+		if Time.get_ticks_msec() / 1000.0 >= intro_ready_time and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
+			start_game(true)
+			get_viewport().set_input_as_handled()
 		return
 	if state == "rebirth":
 		if Time.get_ticks_msec() / 1000.0 >= rebirth_ready_time and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
@@ -554,6 +560,12 @@ func toast(title: String, detail: String, seconds: float = 5.0) -> void:
 	toast_time = seconds
 	toast_panel.show()
 
+## The backstory page shown before a new journey; any key starts it.
+func show_intro() -> void:
+	intro_ready_time = Time.get_ticks_msec() / 1000.0 + 0.8
+	game_audio.play_track("menu")
+	presentation.show_intro()
+
 func start_game(fresh: bool = false) -> void:
 	journey_started = true
 	if fresh:
@@ -718,6 +730,8 @@ func _capture() -> void:
 	show_menu()
 	show_settings()
 	await _shot(directory, "settings")
+	show_intro()
+	await _shot(directory, "intro")
 	start_game(true)
 	toast_time = 0
 	toast_panel.hide()

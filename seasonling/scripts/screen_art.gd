@@ -10,7 +10,7 @@ var opacity = 1.0
 func _ready() -> void:
 	add_to_group("screen_art")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if mode == "title" and ResourceLoader.exists("res://assets/art/v2/title.png"):
+	if mode in ["title", "intro"] and ResourceLoader.exists("res://assets/art/v2/title.png"):
 		art = load("res://assets/art/v2/title.png")
 
 func _process(delta: float) -> void:
@@ -33,6 +33,11 @@ func _draw() -> void:
 			draw_circle(p, 0.7 + i % 3 * 0.45, Color(0.75, 0.90, 0.69, 0.12 + sin(clock + i) * 0.10))
 		_ornament(Vector2(87, 117), 196)
 		_ornament(Vector2(87, 415), 260)
+	elif mode == "intro":
+		# The cover art under a translucent black panel; the story text sits on top.
+		if art:
+			draw_texture_rect(art, Rect2(Vector2.ZERO, bounds), false)
+		draw_rect(Rect2(Vector2.ZERO, bounds), Color(0, 0, 0, 0.68))
 	elif mode == "hud":
 		# Subtle corner gradients leave the playable centre completely unobstructed.
 		for i in 28:

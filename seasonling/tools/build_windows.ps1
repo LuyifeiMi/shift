@@ -20,4 +20,10 @@ if ($process.ExitCode -ne 0) { throw 'Godot 导出失败。请确认已安装与
 Get-ChildItem -LiteralPath (Join-Path $projectRoot 'third_party\godot') -File | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $outputRoot ('licenses\' + $_.Name))
 }
+# 游戏本身、字体（Noto、AstroVision）与音乐的许可和署名。
+$licenses = Join-Path $outputRoot 'licenses'
+Remove-Item -LiteralPath (Join-Path $licenses 'NotoFonts-OFL.txt') -ErrorAction SilentlyContinue
+Copy-Item -LiteralPath (Join-Path $workspaceRoot 'LICENSE') -Destination (Join-Path $licenses 'Seasonling-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'assets\fonts\OFL.txt') -Destination (Join-Path $licenses 'Fonts-OFL.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'assets\music\CREDITS.txt') -Destination (Join-Path $licenses 'Music-CREDITS.txt')
 Write-Host ('已生成：' + (Join-Path $outputRoot 'Seasonling.exe'))

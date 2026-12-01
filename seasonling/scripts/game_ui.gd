@@ -142,8 +142,16 @@ func show_menu() -> void:
 	g.hud.hide()
 	g._begin_modal(0.15)
 	art(g.modal, "title")
-	title(g.modal, WorldState.t("季  芽"), Vector2(79, 160), 85)
-	title(g.modal, WorldState.t("四季回响"), Vector2(91, 290), 27)
+	var name_label = title(g.modal, WorldState.t("季  芽"), Vector2(79, 160), 85)
+	var subtitle = title(g.modal, WorldState.t("四季回响"), Vector2(91, 290), 27)
+	if WorldState.lang != "zh":
+		name_label.add_theme_font_override("font", WorldState.display_font())
+		name_label.add_theme_font_size_override("font_size", 100)
+		name_label.position = Vector2(76, 150)
+		subtitle.add_theme_font_override("font", WorldState.display_font())
+		subtitle.add_theme_font_size_override("font_size", 36)
+		subtitle.add_theme_color_override("font_color", Color("d9c98f"))
+		subtitle.position = Vector2(88, 300)
 	var y = 448.0
 	var first: Button
 	if WorldState.has_save:
@@ -151,7 +159,7 @@ func show_menu() -> void:
 		y += 49
 		menu_button(g.modal, WorldState.t("新游戏"), Rect2(75, y, 330, 41), g.show_new_game_confirmation)
 	else:
-		first = menu_button(g.modal, WorldState.t("开始游戏"), Rect2(75, y, 330, 47), func(): g.start_game(true), true)
+		first = menu_button(g.modal, WorldState.t("开始游戏"), Rect2(75, y, 330, 47), g.show_intro, true)
 	y += 47
 	menu_button(g.modal, WorldState.t("玩法说明"), Rect2(75, y, 330, 39), g.show_help)
 	menu_button(g.modal, WorldState.t("设置"), Rect2(75, y + 41, 330, 39), g.show_settings)
@@ -162,6 +170,25 @@ func show_menu() -> void:
 	if not WorldState.load_notice.is_empty():
 		g._label(g.modal, WorldState.load_notice, Vector2(455, 673), 12, GOLD)
 
+func show_intro() -> void:
+	g.state = "intro"
+	g.hud.hide()
+	g._begin_modal(0.0)
+	art(g.modal, "intro")
+	var heading = title(g.modal, WorldState.t("季  芽"), Vector2(250, 120), 52)
+	if WorldState.lang != "zh":
+		heading.add_theme_font_override("font", WorldState.display_font())
+		heading.add_theme_font_size_override("font_size", 60)
+	var story = g._label(g.modal, WorldState.t("四季原本连在一起，由母树维系。\n后来母树睡着了，季节之间长出了季障，四季不再流动。\n\n你是母树留下的最后一批种子之一，叫作季芽。\n你要找到季核，穿过春、夏、秋、冬，把季核带到母树所在的归种之地。\n\n季芽死后，下一代会从春之谷重新出发。\n季芽不记得上一代的事，但前代打开的季障会一直开着。"), Vector2(252, 222), 18, g.PAPER)
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.custom_minimum_size = Vector2(780, 0)
+	story.size = Vector2(780, 330)
+	var hint = g._label(g.modal, WorldState.t("按任意键开始"), Vector2(252, 600), 15, GOLD)
+	hint.modulate.a = 0
+	var tween = g.create_tween()
+	tween.tween_interval(0.8)
+	tween.tween_property(hint, "modulate:a", 1.0, 0.4)
+
 func show_confirmation() -> void:
 	g.state = "confirm"
 	g._begin_modal(0.88)
@@ -169,7 +196,7 @@ func show_confirmation() -> void:
 	var card = g._panel(g.modal, Rect2(345, 214, 590, 286), PANEL, 3)
 	title(card, WorldState.t("开始新游戏？"), Vector2(35, 29), 30)
 	g._label(card, WorldState.t("当前进度会被清除。"), Vector2(35, 97), 16, DIM)
-	g._button(card, WorldState.t("开始新游戏"), Rect2(35, 174, 248, 51), func(): g.start_game(true), true)
+	g._button(card, WorldState.t("开始新游戏"), Rect2(35, 174, 248, 51), g.show_intro, true)
 	g._button(card, WorldState.t("取消"), Rect2(305, 174, 248, 51), g.show_menu)
 
 func show_pause() -> void:

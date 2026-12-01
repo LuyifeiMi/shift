@@ -19,6 +19,7 @@ var rig: Node2D
 var max_x = 1280.0
 # The painted levels are drawn for a small Seasonling; 1.0 = the original prototype size.
 const BODY_SCALE = 0.6
+const SEASON_LIGHT = [Color(0.92, 0.98, 0.95), Color(0.93, 1.0, 0.92), Color(1.0, 0.9, 0.8), Color(0.84, 0.91, 1.0), Color(1.0, 0.97, 0.9)]
 # Crouching (S / Down) shrinks the body so it fits the low tunnels in the painted maps.
 const STAND_HEIGHT = 52 * BODY_SCALE
 const CROUCH_HEIGHT = 14.5
@@ -74,6 +75,8 @@ func _physics_process(delta: float) -> void:
 	var squash = 1.0 if not crouching else 0.62
 	visual.scale = visual.scale.lerp(Vector2(BODY_SCALE * (1.0 + (1.0 - squash) * 0.4), BODY_SCALE * squash), minf(1, delta * 18))
 	visual.position.y = lerpf(visual.position.y, 7.0 if crouching else 0.0, minf(1, delta * 18))
+	# Take on a little of each map's light so the character sits in the scene.
+	visual.modulate = visual.modulate.lerp(SEASON_LIGHT[clampi(WorldState.season, 0, 4)], minf(1, delta * 3))
 	if rig:
 		rig.pose(facing, walking, climbing, not is_on_floor() and enabled, velocity, clock)
 	if art_sprite:
